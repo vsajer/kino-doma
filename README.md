@@ -10,3 +10,11 @@ Aplikace pro Home Assistant OS (amd64) s testem přehrávání na televizoru př
 4. V Media Station X v Settings → Start Parameter → Setup zadej místní IP adresu Home Assistantu s portem 18746 a vyber test videa.
 
 Port 18746 používá HTTP bez přihlášení. Ponech ho pouze v důvěryhodné domácí síti. Aplikace nevyžaduje změny ochranného režimu ani přístup ke konfiguraci Home Assistantu.
+
+## Přehrávání v televizi
+
+Po aktualizaci znovu spusť Media Station X. Test MP4 a Test HLS přehrávají stejný 12sekundový klip. Pokud zůstala stará nabídka, obnov nastavení počáteční adresy.
+
+Volitelná položka KRA.sk je určena jen pro přímý, dočasný odkaz HTTPS na video z poddomény kra.sk, které smíš sdílet. V nastavení aplikace vyplň kra_url a zapni share_kra_lan. Ulož a restartuj aplikaci. Televize se připojí ke zdroji přímo. Stránka souboru, katalogové číslo ani jméno filmu nestačí. Nepoužívej heslo ani přihlašovací token.
+
+Každý s přístupem k portu 18746 může po zapnutí získat odkaz. Ten zůstává v nastavení aplikace a může být v zálohách. Používej jen v důvěryhodné domácí síti. Po testu sdílení vypni, smaž adresu a restartuj aplikaci. Nesdílej konfiguraci ani výpis odkazu. Pokud odkaz vyprší nebo je vázaný na jiného klienta, přehrávání nemusí fungovat.
