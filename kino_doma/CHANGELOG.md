@@ -1,3 +1,8 @@
+## 1.3.0
+
+- Výpis složek a souborů přihlášeného účtu KRA.sk. Video lze vybrat přímo ze seznamu.
+- Pro dostupný sdílený soubor lze vložit celý odkaz https://kra.sk/file/ID místo opisování ID.
+- Vyhledávání filtruje aktuální složku. Výpis nezahrnuje katalog Stream Cinema.
 ## 1.2.0
 
 - Oprava EACCES při čtení nastavení. Síťový server běží jako uživatel 1000.
@@ -9,4 +14,5 @@
 - Volitelně lze do domácí sítě nasdílet jeden přímý odkaz na video KRA.sk. Ve výchozím stavu je sdílení vypnuté.
 - Web rozlišuje vypnuté sdílení, neplatný odkaz a nastavený odkaz. Dostupnost ověří až přehrání.
 - Jde o test přenosu. Automatické získávání zdrojů ze Stream Cinema ani SC Helper nejsou součástí této verze.
+
 
