@@ -31,7 +31,7 @@ video{width:100%;display:block;max-height:68vh;border-radius:10px;background:#05
 [hidden]{display:none!important}
 @media(max-width:540px){body{font-size:16px;padding-top:14px}.row>select{min-width:100%}.row>button{width:100%}#cards{max-height:55vh}}
 </style>
-<header><h1>Kino doma</h1><b>1.7.0</b></header>
+<header><h1>Kino doma</h1><b>1.7.1</b></header>
 <section id="auth">
 <span class="mark">KRA.sk</span>
 <h2>Přihlášení k účtu</h2>
@@ -249,7 +249,7 @@ function chooseMovie(movie,button){
   for(const s of out.items){
    const variant=join([s.quality,s.lang]);
    const b=card(variant,[join([s.video,s.size,s.rate]),s.audio],'▶',()=>{
-    run('play',{key:s.key},'Připravuji '+variant+' v SC Helperu…',data=>{
+    run('play',{key:s.key},'Připravuji '+variant+' pro přehrání…',data=>{
      if(!/^[a-f0-9-]{36}$/.test(data.ticket))throw Error();
      for(const line of el('choices').children)line.setAttribute('aria-pressed',String(line===b));
      startVideo('./watch/'+data.ticket,join([movie.title,variant]));

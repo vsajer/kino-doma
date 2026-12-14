@@ -20,15 +20,42 @@ function purge(){
 }
 setInterval(purge,60000).unref();
 function fail(message){throw Object.assign(new Error(message),{name:'KinoError'})}
+// Expose only fixed categories. Never forward response contents or request URLs.
+async function describeFailure(response){
+ const mime=response.headers.get('content-type')||'';
+ const cf=response.headers.has('cf-ray');
+ const reader=response.body?.getReader();
+ let raw='';
+ if(reader){
+  try{
+   const decoder=new TextDecoder();
+   while(raw.length<8192){
+    const {value,done}=await reader.read();
+    if(done)break;
+    raw+=decoder.decode(value.subarray(0,8192-raw.length),{stream:true});
+   }
+  }catch{}finally{await reader.cancel().catch(()=>{})}
+ }
+ let obj;
+ try{obj=JSON.parse(raw)}catch{}
+ const kind=obj?'JSON':/html/i.test(mime)?'HTML':raw.length?'text':'bez obsahu';
+ const hints=[];
+ if(cf)hints.push('přes Cloudflare');
+ if(obj?.error_name==='origin_bad_gateway'||obj?.error_name==='origin_unavailable')hints.push('chyba zdrojového serveru');
+ else if(obj?.system?.msgERROR||obj?.error)hints.push('chyba služby');
+ else if(response.headers.get('cf-mitigated')==='challenge')hints.push('vyžadováno ověření klienta');
+ else if(/cloudflare-nginx|cloudflare ray id/i.test(raw))hints.push('chybová stránka Cloudflare');
+ const retry=response.headers.get('retry-after')??obj?.retry_after;
+ const later=/^[0-9]{1,5}$/.test(String(retry))?' Zkus znovu za '+Number(retry)+' s.':'';
+ return ' '+[kind,...hints].join(' · ')+'.'+later;
+}
 async function json(request,url,params,label,timeout=20000){
  let response;
  try{response=await request(url,{...params,redirect:'error',signal:AbortSignal.timeout(timeout)})}
  catch(e){fail(label+' · '+(e.name==='TimeoutError'?'vypršel časový limit.':'spojení selhalo.'))}
  if(!response.ok){
-  const retry=response.headers.get('retry-after');
-  const later=/^\d{1,5}$/.test(retry)?' Zkus znovu za '+retry+' s.':'';
-  await response.body?.cancel().catch(()=>{});
-  fail(label+' · HTTP '+response.status+'.'+later);
+  const diagnostic=await describeFailure(response);
+  fail(label+' · HTTP '+response.status+'.'+diagnostic);
  }
  const value=await response.json().catch(()=>null);
  if(!value||typeof value!=='object')fail(label+' · neplatná odpověď.');
@@ -39,8 +66,8 @@ async function json(request,url,params,label,timeout=20000){
 // Use the existing read-only account flow for one operation. Never keep
 // credentials in movie selections or return service paths to the browser.
 async function openCatalog(sid,request){
- const headers={'User-Agent':'KinoDoma/1.7.0','X-Uuid':id,Accept:'application/json'};
- const query=new URLSearchParams({DV:1,HDR:1,lang:'cs',old:1,pro:'kraska',skin:'KinoDoma',uid:id,ver:'2.0'});
+ const headers={'User-Agent':'KinoDoma/1.7.1','X-Uuid':id,Accept:'application/json'};
+ const query=new URLSearchParams({DV:0,HDR:1,lang:'en',old:1,pro:'kraska',skin:'KinoDoma',uid:id,ver:'2.0'});
 
  const files=await json(request,'https://api.kra.sk/api/file/list',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({session_id:sid,data:{parent:null,filter:'sc.json'}})},'Kontrola registrace');
  const list=Array.isArray(files.data)?files.data:files.data?.files;

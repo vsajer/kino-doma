@@ -1,3 +1,8 @@
+## 1.7.1
+
+- Upřesněná diagnostika nedostupnosti služby bez předání chybového obsahu prohlížeči.
+- Test s vypnutou předvolbou Dolby Vision a anglickým jazykem katalogového požadavku. Aplikace dál vybírá české názvy a zobrazuje jazyk každé verze.
+
 ## 1.7.0
 
 - Novinky a Novinky dabované v přihlášeném rozhraní, hledání podle názvů a roku, načítání dalších stran.

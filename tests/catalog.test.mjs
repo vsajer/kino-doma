@@ -71,6 +71,11 @@ for(const [path,phase] of [['/kodi/FMovies/latest','Novinky'],['/kodi/Play/testf
   let result=await go('news');
   if(result.items)result=await go('variants',{key:result.items[0].key});
   if(result.items)result=await go('play',{key:result.items[1].key});
-  assert.equal(result.message,phase+' · HTTP 503.');assert.equal(seen.at(-1),path);
+  assert.equal(result.message,phase+' · HTTP 503. text.');assert.equal(seen.at(-1),path);
  });
 }
+test('Diagnostika nezobrazuje soukromá data odpovědi',async()=>{
+ const out=await catalog('news',input,'diag',async()=>Response.json({error_name:'origin_bad_gateway',detail:'private-example',retry_after:60},{status:503,headers:{'cf-ray':'internal-example'}}));
+ assert.match(out.message,/JSON.*Cloudflare.*60 s/);
+ assert.doesNotMatch(out.message,/example/);
+});
