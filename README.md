@@ -22,3 +22,9 @@ Každý s přístupem k portu 18746 může po zapnutí získat odkaz. Ten zůst�
 ## Přihlášení ke KRA.sk od verze 1.4.0
 
 V Home Assistantu otevři přes důvěryhodnou adresu HTTPS aplikaci Kino doma a zvol Otevřít webové rozhraní. Při varování o certifikátu nepokračuj. Prohlížeč posílá heslo přímo KRA.sk. Klient v aplikaci používá relaci pro jednotlivé dotazy na předplatné, soubory a odkazy. Relaci neukládá na disk. Obnovení stránky ukončí místní relaci. Přihlášení nezapíná sdílení do TV. Názvy z katalogu samy neurčují soubor KRA.sk.
+
+## SC Helper 1.22.1
+
+V nastavení aplikace zapni sc_helper, ulož změny a restartuj aplikaci. Na portu 18746 zkontroluj stav po minutě. Při každém zapnutém startu se z cder.sk stahuje kód třetí strany. Aplikace ověří tři pevné kontrolní součty SHA-256 a spustí službu pod samostatným uživatelem uvnitř kontejneru. Služba má přístup k síti. Výchozí stav je vypnuto.
+
+Stav běží potvrzuje odpověď místní služby. Tato verze nepředává Helperu relaci KRA.sk a neřeší autorizaci katalogu Stream Cinema ani automatické přehrání titulů.

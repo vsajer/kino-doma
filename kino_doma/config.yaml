@@ -1,5 +1,5 @@
 name: "Kino doma"
-version: "1.4.0"
+version: "1.5.0"
 slug: kino_doma
 description: "Test videa pro Media Station X a webový přehled názvů filmů a seriálů."
 arch:
@@ -14,8 +14,10 @@ ports_description:
 ingress: true
 ingress_port: 8099
 options:
+  sc_helper: false
   share_kra_lan: false
   kra_url: ""
 schema:
+  sc_helper: bool
   share_kra_lan: bool
   kra_url: "str?"

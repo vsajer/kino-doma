@@ -1,3 +1,7 @@
+## 1.5.0
+
+- Volitelné spuštění SC Helperu bez Kodi a kontrola jeho stavu na stránce přehrávače.
+
 ## 1.4.0
 
 - Přihlášení ke KRA.sk přes zabezpečené webové rozhraní aplikace. Klient na N100 vyřizuje dotazy k účtu a souborům.

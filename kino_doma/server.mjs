@@ -1,9 +1,10 @@
+import {startHelper,helperState} from './helper.mjs';
 import {startIngress} from './ingress.mjs';
 import http from 'node:http';
 import fs from 'node:fs';
 const clip=Buffer.from(fs.readFileSync('test.b64','ascii'),'base64'),data=JSON.parse(fs.readFileSync('catalog.json','utf8').trim());
 const page=fs.readFileSync('index.html');
-const version='1.4.0';
+const version='1.5.0';
 const playlist=fs.readFileSync('test.m3u8');
 const segments=JSON.parse(fs.readFileSync('hls.json','utf8'));
 const configPath=process.env.OPTIONS_PATH||'/data/options.json';
@@ -18,6 +19,7 @@ try{
 }
 if(process.getuid?.()===0){
  process.setgroups([]);
+ if(config.sc_helper===true)startHelper();
  process.setgid(1000);
  process.setuid(1000);
  if(process.getuid()!==1000 || process.getgid()!==1000)throw Error('Privilege drop failed');
@@ -51,7 +53,7 @@ http.createServer((q,r)=>{
 }
  if(path==='/catalog.json')return json(data);
 
- if(path==='/status.json')return json({version,kra:state});
+ if(path==='/status.json')return json({version,kra:state,helper:helperState});
  if(path==='/msx/start.json')return json({name:'Kino doma',version,parameter:'content:'+url+'/msx/test.json'});
  if(path==='/msx/test.json'){
   const tile=(label,layout,src)=>({type:'default',layout,label,icon:'play-circle-outline',action:'video:'+url+src});
