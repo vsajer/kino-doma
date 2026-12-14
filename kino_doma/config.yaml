@@ -1,0 +1,16 @@
+name: "Kino doma"
+version: "1.0.0"
+slug: kino_doma
+description: "Test videa pro Media Station X a webový přehled názvů filmů a seriálů."
+arch:
+  - amd64
+startup: application
+boot: auto
+init: false
+ports:
+  18746/tcp: 18746
+ports_description:
+  18746/tcp: "Web a Media Station X v domácí síti"
+webui: "http://[HOST]:[PORT:18746]/"
+options: {}
+schema: {}
