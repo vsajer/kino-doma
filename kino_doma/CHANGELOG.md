@@ -1,6 +1,12 @@
+## 1.2.0
+
+- Oprava EACCES při čtení nastavení. Síťový server běží jako uživatel 1000.
+- Přihlášení ke KRA.sk přímo ve webovém přehrávači, kontrola předplatného a přehrání dostupného souboru podle identifikátoru.
+- Aplikace nepřijímá ani neukládá heslo v Home Assistantu. Relace se nesdílí s televizí.
 ## 1.1.0
 
 - Media Station X nabízí kontrolní MP4 a HLS.
 - Volitelně lze do domácí sítě nasdílet jeden přímý odkaz na video KRA.sk. Ve výchozím stavu je sdílení vypnuté.
 - Web rozlišuje vypnuté sdílení, neplatný odkaz a nastavený odkaz. Dostupnost ověří až přehrání.
 - Jde o test přenosu. Automatické získávání zdrojů ze Stream Cinema ani SC Helper nejsou součástí této verze.
+

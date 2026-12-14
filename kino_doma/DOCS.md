@@ -16,3 +16,7 @@ Po aktualizaci znovu spusť Media Station X. Test MP4 a Test HLS přehrávají s
 Volitelná položka KRA.sk je určena jen pro přímý, dočasný odkaz HTTPS na video z poddomény kra.sk, které smíš sdílet. V nastavení aplikace vyplň kra_url a zapni share_kra_lan. Ulož a restartuj aplikaci. Televize se připojí ke zdroji přímo. Stránka souboru, katalogové číslo ani jméno filmu nestačí. Nepoužívej heslo ani přihlašovací token.
 
 Každý s přístupem k portu 18746 může po zapnutí získat odkaz. Ten zůstává v nastavení aplikace a může být v zálohách. Používej jen v důvěryhodné domácí síti. Po testu sdílení vypni, smaž adresu a restartuj aplikaci. Nesdílej konfiguraci ani výpis odkazu. Pokud odkaz vyprší nebo je vázaný na jiného klienta, přehrávání nemusí fungovat.
+
+## Přihlášení v prohlížeči od verze 1.2.0
+
+Na portu 18746 otevři sekci KRA.sk. Jméno a heslo zpracuje prohlížeč a odešle je přes HTTPS přímo do KRA.sk. Místní stránka používá HTTP, proto ji používej jen v důvěryhodné síti. Obnovením stránky ukončíš místní relaci. Přihlášení neaktivuje sdílení do TV. Pro video potřebuješ identifikátor dostupného souboru na KRA.sk. Katalogové číslo Stream Cinema nestačí.

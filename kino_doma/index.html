@@ -1,6 +1,49 @@
 <!doctype html><html lang="cs"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Kino doma</title>
-<style>body{margin:4vh auto;width:min(92%,780px);background:#101a29;color:white;font:18px/1.5 system-ui}video{width:100%;max-height:42vh}strong{color:#75e3cf}input,select{background:#24354a;color:white;font:inherit;padding:12px;border:0;border-radius:10px;max-width:95%}li{margin:12px 0}</style>
-<h1>Kino doma · 1.1.0</h1><p id="status"></p><a id="kra" style="color:#75e3cf" hidden href="/kra/video">Přehrát sdílené video KRA.sk</a><p>V Media Station X zadej <strong id="addr"></strong></p><video controls playsinline src="/test.mp4"></video>
+<style>body{margin:4vh auto;width:min(92%,780px);background:#101a29;color:white;font:18px/1.5 system-ui}video{width:100%;max-height:42vh}strong{color:#75e3cf}input,select{background:#24354a;color:white;font:inherit;padding:12px;border:0;border-radius:10px;max-width:95%}li{margin:12px 0}section{background:#192d44;padding:20px;border-radius:16px}label{display:block;margin:10px 0}label input{display:block;width:94%;margin-top:5px}button{background:#75e3cf;color:#101a29;font:inherit;font-weight:bold;border:0;border-radius:10px;padding:12px;cursor:pointer}small{display:block;margin-top:12px;color:#cddced}output{display:block;margin:12px 0}button:disabled{opacity:.6}</style>
+<h1>Kino doma · 1.2.0</h1><section><strong>KRA.sk</strong><div id="auth"><label>Jméno nebo e-mail<input id="user" autocomplete="off" spellcheck="false"></label><label>Heslo<input id="pwd" autocomplete="off" type="password"></label><button id="login">Přihlásit ke KRA.sk</button><small>Jen pro důvěryhodnou domácí síť. Stránka používá HTTP. Přihlašovací údaje posílá prohlížeč přes HTTPS přímo do KRA.sk. Relace zůstane pouze v této kartě.</small></div>
+<output id="account" role="status"></output><div hidden id="session"><button id="end">Ukončit místní relaci</button><label>Identifikátor dostupného souboru KRA.sk<input id="ident" autocomplete="off" placeholder="ID souboru, nikoli ID filmu SC"></label><button id="play">Přehrát v prohlížeči</button><output id="result" role="status"></output></div></section><p id="status"></p><a id="kra" style="color:#75e3cf" hidden href="/kra/video">Přehrát sdílené video KRA.sk</a><p>V Media Station X zadej <strong id="addr"></strong></p><video id="video" controls playsinline src="/test.mp4"></video>
 <h2>Výběr Stream Cinema</h2><p>Uložené názvy z 13. 12. 2026 bez odkazů na přehrání. Video nahoře testuje spojení s domácím serverem.</p>
 <select id="type"><option value="Movies">Filmy</option><option value="Series">Seriály</option></select> <input type="search" id="search" placeholder="Hledat název"><ol id="list"></ol>
-<script>const e=id=>document.getElementById(id);e('addr').textContent=location.host;fetch('/status.json').then(r=>r.json()).then(s=>{e('status').textContent={ready:'KRA.sk · Odkaz nastaven, dostupnost ověří přehrání.',off:'KRA.sk · Sdílení videa v síti je vypnuté.',invalid:'KRA.sk · Chybí platný přímý odkaz HTTPS na soubor.'}[s.kra];e('kra').hidden=s.kra!=='ready'});fetch('/catalog.json').then(r=>r.json()).then(data=>{function show(){e('list').replaceChildren();for(const t of data[e('type').value]){if(!t.toLowerCase().includes(e('search').value.toLowerCase()))continue;const l=document.createElement('li');l.textContent=t;e('list').append(l)}}e('type').onchange=e('search').oninput=show;show()})</script></html>
+<script>const e=id=>document.getElementById(id);e('addr').textContent=location.host;fetch('/status.json').then(r=>r.json()).then(s=>{e('status').textContent={config_error:'Nastavení síťového sdílení nelze načíst.',ready:'KRA.sk · Odkaz nastaven, dostupnost ověří přehrání.',off:'Sdílení do TV je vypnuté. Přihlášení v prohlížeči funguje samostatně.',invalid:'KRA.sk · Chybí platný přímý odkaz HTTPS na soubor.'}[s.kra];e('kra').hidden=s.kra!=='ready'});fetch('/catalog.json').then(r=>r.json()).then(data=>{function show(){e('list').replaceChildren();for(const t of data[e('type').value]){if(!t.toLowerCase().includes(e('search').value.toLowerCase()))continue;const l=document.createElement('li');l.textContent=t;e('list').append(l)}}e('type').onchange=e('search').oninput=show;show()})</script></html>
+<script>(()=>{
+const el=id=>document.getElementById(id), v=el('video'), status=el('account'), result=el('result');
+let sid='', controller=new AbortController();
+async function api(path,body){
+ const res=await fetch('https://api.kra.sk/api/'+path,{method:'POST',headers:{'Content-Type':'application/json'},credentials:'omit',cache:'no-store',redirect:'error',referrerPolicy:'no-referrer',signal:AbortSignal.any([controller.signal,AbortSignal.timeout(20000)]),body:JSON.stringify(body)});
+ if(!res.ok)throw Error('HTTP '+res.status);
+ return res.json()
+}
+el('pwd').onkeydown=ev=>{if(ev.key==='Enter')el('login').click()};
+el('login').onclick=async()=>{
+ const username=el('user').value.trim(),password=el('pwd').value;
+ if(!username||!password){status.textContent='Vyplň jméno i heslo.';return}
+ el('pwd').value='';el('login').disabled=true;status.textContent='Přihlašuji…';
+ try{
+ const login=await api('user/login',{data:{username,password}});
+ if(!login.session_id)throw Error();
+ sid=login.session_id;el('user').value='';el('auth').hidden=true;el('session').hidden=false;
+ status.textContent='Přihlášeno. Ověřuji předplatné…';
+ const active=sid;
+ try{const info=await api('user/info',{session_id:sid,data:{}});const d=info.data?.days_left;
+ if(active===sid)status.textContent='Přihlášeno. '+(d!=null&&/^\d+$/.test(String(d))?'Zbývající dny předplatného: '+d:'Stav předplatného nezjištěn.')}
+ catch{if(active===sid)status.textContent='Přihlášeno. Stav předplatného nezjištěn.'}
+ }catch{status.textContent='Přihlášení se nezdařilo. Ověř údaje a spojení s KRA.sk.'}
+ finally{el('login').disabled=false}
+};
+el('play').onclick=async()=>{
+ const ident=el('ident').value.trim(),active=sid;
+ if(!sid||!/^[a-zA-Z0-9_-]+$/.test(ident)){result.textContent='Zadej identifikátor souboru.';return}
+ el('play').disabled=true;result.textContent='Získávám odkaz…';
+ try{const j=await api('file/download',{session_id:sid,data:{ident}});
+ if(active!==sid)return;
+ const u=new URL(j.data.link);if(u.protocol!=='https:'||!u.hostname.endsWith('.kra.sk')||u.username||u.password||u.port)throw Error();
+ v.src=u.href;v.scrollIntoView({block:'nearest'});result.textContent='Odkaz získán. Spusť video.';v.play().catch(()=>{});
+ }catch{if(active===sid)result.textContent='KRA.sk nevrátilo použitelný odkaz.'}
+ finally{el('play').disabled=false}
+};
+v.onplaying=()=>{if(sid&&v.src.startsWith('https:'))result.textContent='Video z KRA.sk se přehrává.'};
+v.onerror=()=>{if(sid)result.textContent='Prohlížeč video neotevřel. Zkontroluj formát a platnost odkazu.'};
+function clear(){sid='';controller.abort();controller=new AbortController();for(const id of ['user','pwd','ident'])el(id).value='';el('auth').hidden=false;el('session').hidden=true;status.textContent=result.textContent='';v.pause();v.src='/test.mp4'}
+el('end').onclick=clear;window.addEventListener('pagehide',clear);
+})();
+</script></html>

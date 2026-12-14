@@ -2,11 +2,26 @@ import http from 'node:http';
 import fs from 'node:fs';
 const clip=Buffer.from(fs.readFileSync('test.b64','ascii'),'base64'),data=JSON.parse(fs.readFileSync('catalog.json','utf8').trim());
 const page=fs.readFileSync('index.html');
-const version='1.1.0';
+const version='1.2.0';
 const playlist=fs.readFileSync('test.m3u8');
 const segments=JSON.parse(fs.readFileSync('hls.json','utf8'));
 const configPath=process.env.OPTIONS_PATH||'/data/options.json';
-const config=fs.existsSync(configPath)?JSON.parse(fs.readFileSync(configPath,'utf8')):{};
+let config={},configError=false;
+try{
+ const parsed=JSON.parse(fs.readFileSync(configPath,'utf8'));
+ if(!parsed || typeof parsed!=='object' || Array.isArray(parsed))throw new Error();
+ config=parsed;
+}catch(e){
+ configError=true;
+ console.warn('Kino doma: settings unavailable ('+(e.code||'invalid JSON')+'); sharing disabled');
+}
+if(process.getuid?.()===0){
+ process.setgroups([]);
+ process.setgid(1000);
+ process.setuid(1000);
+ if(process.getuid()!==1000 || process.getgid()!==1000)throw Error('Privilege drop failed');
+}
+console.log('Kino doma',version,'uid',process.getuid?.(),'config',configError?'unavailable':'ok');
 function sharedLink(){
  if(config.share_kra_lan!==true||!config.kra_url)return null;
  try{
@@ -16,7 +31,7 @@ function sharedLink(){
  }catch{return null}
 }
 const link=sharedLink();
-const state=link?'ready':config.share_kra_lan?'invalid':'off';
+const state=configError?'config_error':link?'ready':config.share_kra_lan?'invalid':'off';
 http.createServer((q,r)=>{
  const host=q.headers.host||'';
  if(!/^[a-zA-Z0-9.-]+(:[0-9]+)?$/.test(host)){r.writeHead(400);return r.end()}
@@ -28,7 +43,10 @@ http.createServer((q,r)=>{
  r.setHeader('Access-Control-Allow-Headers','Range, Content-Type');
  if(q.method==='OPTIONS'){r.writeHead(204);return r.end()}
  if(!['GET','HEAD'].includes(q.method))return send(405,'text/plain','');
- if(path==='/')return send(200,'text/html; charset=utf-8',page);
+ if(path==='/'){
+ r.setHeader('Content-Security-Policy',"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self' https://api.kra.sk; media-src 'self' https://*.kra.sk; base-uri 'none'; form-action 'none'; frame-ancestors 'none'");
+ return send(200,'text/html; charset=utf-8',page);
+}
  if(path==='/catalog.json')return json(data);
 
  if(path==='/status.json')return json({version,kra:state});
