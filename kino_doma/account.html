@@ -1,13 +1,13 @@
 <!doctype html><html lang="cs"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Kino doma</title>
 <style>body{margin:4vh auto;width:min(92%,780px);background:#101a29;color:white;font:18px/1.5 system-ui}video{width:100%;max-height:42vh}strong{color:#75e3cf}input,select{background:#24354a;color:white;font:inherit;padding:12px;border:0;border-radius:10px;max-width:95%}li{margin:12px 0}section{background:#192d44;padding:20px;border-radius:16px}label{display:block;margin:10px 0}label input{display:block;width:94%;margin-top:5px}button{background:#75e3cf;color:#101a29;font:inherit;font-weight:bold;border:0;border-radius:10px;padding:12px;cursor:pointer}small{display:block;margin-top:12px;color:#cddced}output{display:block;margin:12px 0}button:disabled{opacity:.6}</style>
 <h1>Kino doma · 1.5.0</h1><section><strong>KRA.sk</strong><div id="auth"><label>Jméno nebo e-mail<input id="user" autocomplete="off" spellcheck="false"></label><label>Heslo<input id="pwd" autocomplete="off" type="password"></label><button id="login">Přihlásit ke KRA.sk</button><small>Heslo odešle prohlížeč přímo službě KRA.sk. Pro ověření předplatného, výpis a přehrávání dostane klient na N100 dočasnou relaci při každém požadavku. Neukládá ji.</small></div>
-<output id="account" role="status"></output><div hidden id="session"><button id="end">Ukončit místní relaci</button><h2 id="folder">Moje soubory KRA.sk</h2><button id="up" hidden>Zpět</button> <button id="reload">Obnovit</button><label>Hledat ve složce<input id="filter" type="search"></label><label><input id="other" type="checkbox" style="display:inline;width:auto"> Zobrazit i ostatní soubory</label><p id="count" role="status"></p><div id="files" style="max-height:42vh;overflow:auto"></div><label>Sdílený odkaz KRA.sk nebo ID<input id="ident" autocomplete="off" placeholder="https://kra.sk/file/…"></label><button id="play">Přehrát v prohlížeči</button><output id="result" role="status"></output></div></section><video id="video" controls playsinline></video><script>(()=>{
+<output id="account" role="status"></output><div hidden id="session"><button id="end">Ukončit místní relaci</button><h2>Facing El Chapo · 4K CZ</h2><p>Experimentální registrace předá službě Stream Cinema aktivní relaci KRA.sk. Ta umožňuje přístup k účtu. Při přehrání ji dostane také místní SC Helper. Pokud existuje sc.json, registrace se zastaví. Nový token zůstane v paměti nejvýše hodinu, bez zálohy.</p><label><input id="agree" style="width:auto" type="checkbox"> Souhlasím s předáním relace a registrací</label><button id="sc">Zaregistrovat a zkusit přehrát 4K</button><output id="scmsg" role="status"></output><h2 id="folder">Moje soubory KRA.sk</h2><button id="up" hidden>Zpět</button> <button id="reload">Obnovit</button><label>Hledat ve složce<input id="filter" type="search"></label><label><input id="other" type="checkbox" style="display:inline;width:auto"> Zobrazit i ostatní soubory</label><p id="count" role="status"></p><div id="files" style="max-height:42vh;overflow:auto"></div><label>Sdílený odkaz KRA.sk nebo ID<input id="ident" autocomplete="off" placeholder="https://kra.sk/file/…"></label><button id="play">Přehrát v prohlížeči</button><output id="result" role="status"></output></div></section><video id="video" controls playsinline></video><script>(()=>{
 const el=id=>document.getElementById(id), v=el('video'), status=el('account'), result=el('result');
 if(location.protocol!=='https:'||!window.isSecureContext){el('auth').hidden=true;status.textContent='Otevři Home Assistant přes důvěryhodné HTTPS.';return}
 let sid='', controller=new AbortController();
 async function api(path,body){
  if(path!=='user/login'){
- const r=await fetch('./kra/'+path,{method:'POST',credentials:'same-origin',mode:'same-origin',cache:'no-store',redirect:'error',headers:{'Content-Type':'application/json','X-Kino':'1'},body:JSON.stringify(body),signal:AbortSignal.any([controller.signal,AbortSignal.timeout(25000)])});
+ const r=await fetch('./kra/'+path,{method:'POST',credentials:'same-origin',mode:'same-origin',cache:'no-store',redirect:'error',headers:{'Content-Type':'application/json','X-Kino':'1'},body:JSON.stringify(body),signal:AbortSignal.any([controller.signal,AbortSignal.timeout(125000)])});
  if(!r.ok)throw Error();return r.json()
 }
 const res=await fetch('https://api.kra.sk/api/'+path,{method:'POST',headers:{'Content-Type':'application/json'},credentials:'omit',cache:'no-store',redirect:'error',referrerPolicy:'no-referrer',signal:AbortSignal.any([controller.signal,AbortSignal.timeout(20000)]),body:JSON.stringify(body)});
@@ -81,7 +81,19 @@ el('play').onclick=async()=>{
 };
 v.onplaying=()=>{if(sid&&v.src.startsWith('https:'))result.textContent='Video z KRA.sk se přehrává.'};
 v.onerror=()=>{if(sid)result.textContent='Prohlížeč video neotevřel. Zkontroluj formát a platnost odkazu.'};
-function clear(){generation++;files=[];path=[];el('files').replaceChildren();el('filter').value='';el('folder').textContent='';sid='';controller.abort();controller=new AbortController();for(const id of ['user','pwd','ident'])el(id).value='';el('auth').hidden=false;el('session').hidden=true;status.textContent=result.textContent='';v.pause();v.removeAttribute('src');v.load()}
+el('sc').onclick=async()=>{
+ if(!sid||!el('agree').checked){el('scmsg').textContent='Nejdřív potvrď předání relace.';return}
+ const active=sid;el('sc').disabled=true;el('scmsg').textContent='Kontroluji registraci a dostupnost filmu…';
+ try{
+ const out=await api('sc/register',{session_id:active,consent:true});
+ if(sid!==active)return;
+ el('scmsg').textContent=out.message;
+ if(/^[a-f0-9-]{36}$/.test(out.ticket)){
+ v.src='./watch/'+out.ticket;v.scrollIntoView({block:'nearest'});v.play().catch(()=>{if(active===sid)result.textContent='Zkus spustit video ručně nebo ověř podporu formátu.'})
+ }
+ }catch{if(sid===active)el('scmsg').textContent='Spojení se službou selhalo.'}finally{el('sc').disabled=false}
+};
+function clear(){if(sid)fetch('./kra/sc/end',{method:'POST',mode:'same-origin',keepalive:true,redirect:'error',headers:{'Content-Type':'application/json','X-Kino':'1'},body:JSON.stringify({session_id:sid})}).catch(()=>{});el('agree').checked=false;el('scmsg').textContent='';generation++;files=[];path=[];el('files').replaceChildren();el('filter').value='';el('folder').textContent='';sid='';controller.abort();controller=new AbortController();for(const id of ['user','pwd','ident'])el(id).value='';el('auth').hidden=false;el('session').hidden=true;status.textContent=result.textContent='';v.pause();v.removeAttribute('src');v.load()}
 el('end').onclick=clear;window.addEventListener('pagehide',clear);
 })();
 </script></html>

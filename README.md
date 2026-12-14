@@ -28,3 +28,7 @@ V Home Assistantu otevři přes důvěryhodnou adresu HTTPS aplikaci Kino doma a
 V nastavení aplikace zapni sc_helper, ulož změny a restartuj aplikaci. Na portu 18746 zkontroluj stav po minutě. Při každém zapnutém startu se z cder.sk stahuje kód třetí strany. Aplikace ověří tři pevné kontrolní součty SHA-256 a spustí službu pod samostatným uživatelem uvnitř kontejneru. Služba má přístup k síti. Výchozí stav je vypnuto.
 
 Stav běží potvrzuje odpověď místní služby. Tato verze nepředává Helperu relaci KRA.sk a neřeší autorizaci katalogu Stream Cinema ani automatické přehrání titulů.
+
+## Experimentální test Stream Cinema 1.6.0
+
+Ve webovém rozhraní přes HTTPS po přihlášení ke KRA.sk najdeš test Facing El Chapo 4K CZ. Vyžaduje funkční SC Helper. Spuštění vyžaduje výslovný souhlas s předáním relace účtu službě Stream Cinema a místnímu Helperu. Relace umožňuje přístup k účtu. Při zjištění sc.json nebo při chybě kontroly souborů se nová registrace neprovede. Aplikace nepřepisuje zálohy. Nový token zůstává pouze v paměti až hodinu. Případná registrace u služby může přetrvat. Přijetí registrace, schválení klienta a přehrávání skutečného filmu zatím nebylo ověřeno. Přehrávač nepřevádí formáty.

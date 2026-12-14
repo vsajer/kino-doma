@@ -1,3 +1,6 @@
+import {register,lookup,forget} from './sc.mjs';
+import {Readable} from 'node:stream';
+import {pipeline} from 'node:stream/promises';
 import http from 'node:http';
 import fs from 'node:fs';
 const ui=fs.readFileSync('account.html');
@@ -30,14 +33,29 @@ export function ingress(q,r){
  const send=(code,type,data)=>{r.writeHead(code,{'Content-Type':type,'Cache-Control':'private, no-store','Referrer-Policy':'no-referrer','X-Content-Type-Options':'nosniff'});r.end(data)};
  const reject=()=>send(403,'text/plain','Access denied');
  if(q.socket.remoteAddress!=='172.30.32.2'||!q.headers['x-remote-user-id'])return reject();
+ const user=q.headers['x-remote-user-id'];
+ if(q.method==='GET'&&/^\/watch\/[a-f0-9-]{36}$/.test(q.url)){
+  const src=lookup(q.url.slice(7),user);if(!src)return reject();
+  const range=q.headers.range;if(range&&!/^bytes=\d+-\d*$/.test(range))return reject();
+  const controller=new AbortController();r.on('close',()=>controller.abort());
+  (async()=>{
+   const up=await fetch(src,{redirect:'error',headers:range?{Range:range}:{},signal:controller.signal});
+   if(![200,206].includes(up.status)||!up.body){controller.abort();return send(502,'text/plain','Video unavailable')}
+   for(const h of ['content-length','content-range','accept-ranges'])if(up.headers.has(h))r.setHeader(h,up.headers.get(h));
+   const type=up.headers.get('content-type')?.split(';')[0];
+   r.writeHead(up.status,{'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff','Content-Type':['video/mp4','video/webm','video/x-matroska'].includes(type)?type:'application/octet-stream'});
+   await pipeline(Readable.fromWeb(up.body),r)
+  })().catch(()=>{if(!r.headersSent)send(502,'text/plain','Video unavailable');else r.destroy()});return
+ }
  if(q.method==='GET'&&q.url.split('?')[0]==='/'){
-  r.setHeader('Content-Security-Policy',"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self' https://api.kra.sk; media-src https://*.kra.sk; base-uri 'none'; form-action 'none'; frame-ancestors 'self'");
+  r.setHeader('Content-Security-Policy',"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self' https://api.kra.sk; media-src 'self' https://*.kra.sk; base-uri 'none'; form-action 'none'; frame-ancestors 'self'");
   return send(200,'text/html; charset=utf-8',ui)
  }
  if(q.method!=='POST'||!q.headers.origin?.startsWith('https://')||q.headers['x-kino']!=='1'||q.headers['content-type']!=='application/json'||!q.url.startsWith('/kra/'))return reject();
  let msg='';q.setEncoding('utf8');
  q.on('data',s=>{msg+=s;if(msg.length>4096)q.destroy()});
- q.on('end',async()=>{try{const out=await kra(q.url.slice(5),JSON.parse(msg));send(200,'application/json',JSON.stringify(out))}catch{send(502,'application/json','{"error":true}')}});
+ q.on('end',async()=>{try{const input=JSON.parse(msg);
+ const out=q.url==='/kra/sc/register'?await register(input,user):q.url==='/kra/sc/end'?(forget(input.session_id,user),{}):await kra(q.url.slice(5),input);send(200,'application/json',JSON.stringify(out))}catch{send(502,'application/json','{"error":true}')}});
 }
 export function startIngress(){
  http.createServer(ingress).on('error',()=>console.error('Ingress unavailable')).listen(8099,'0.0.0.0');

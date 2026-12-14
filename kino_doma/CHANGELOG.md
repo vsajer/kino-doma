@@ -1,3 +1,7 @@
+## 1.6.0
+
+- Volitelný test registrace Stream Cinema a výběru Facing El Chapo 4K CZ přes přihlášené rozhraní.
+
 ## 1.5.0
 
 - Volitelné spuštění SC Helperu bez Kodi a kontrola jeho stavu na stránce přehrávače.
