@@ -1,5 +1,5 @@
 name: "Kino doma"
-version: "1.3.0"
+version: "1.4.0"
 slug: kino_doma
 description: "Test videa pro Media Station X a webový přehled názvů filmů a seriálů."
 arch:
@@ -11,7 +11,8 @@ ports:
   18746/tcp: 18746
 ports_description:
   18746/tcp: "Web a Media Station X v domácí síti"
-webui: "http://[HOST]:[PORT:18746]/"
+ingress: true
+ingress_port: 8099
 options:
   share_kra_lan: false
   kra_url: ""

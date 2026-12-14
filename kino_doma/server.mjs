@@ -1,8 +1,9 @@
+import {startIngress} from './ingress.mjs';
 import http from 'node:http';
 import fs from 'node:fs';
 const clip=Buffer.from(fs.readFileSync('test.b64','ascii'),'base64'),data=JSON.parse(fs.readFileSync('catalog.json','utf8').trim());
 const page=fs.readFileSync('index.html');
-const version='1.3.0';
+const version='1.4.0';
 const playlist=fs.readFileSync('test.m3u8');
 const segments=JSON.parse(fs.readFileSync('hls.json','utf8'));
 const configPath=process.env.OPTIONS_PATH||'/data/options.json';
@@ -32,6 +33,7 @@ function sharedLink(){
 }
 const link=sharedLink();
 const state=configError?'config_error':link?'ready':config.share_kra_lan?'invalid':'off';
+startIngress();
 http.createServer((q,r)=>{
  const host=q.headers.host||'';
  if(!/^[a-zA-Z0-9.-]+(:[0-9]+)?$/.test(host)){r.writeHead(400);return r.end()}
