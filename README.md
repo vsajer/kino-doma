@@ -1,34 +1,32 @@
 # Kino doma
 
-Aplikace pro Home Assistant OS (amd64) s testem přehrávání na televizoru přes Media Station X. Web nabízí hledání v uloženém seznamu titulů. Filmy a seriály nejsou součástí balíčku. Přehrát lze testovací klip H.264/AAC.
+Aplikace pro Home Assistant OS (amd64). V zabezpečeném webovém rozhraní nabízí filmové novinky ze Stream Cinema, volbu verze na KRA.sk a přehrávání přes SC Helper bez spuštěného Kodi. Dostupnost závisí na službách, oprávněních účtu a podpoře formátu v přehrávači.
 
 ## Instalace
 
-1. V Home Assistantu otevři Nastavení → Aplikace → Instalovat aplikaci → ⋮ → Repozitáře.
+1. V Home Assistantu otevři Nastavení → Aplikace → Obchod s aplikacemi → ⋮ → Repozitáře.
 2. Přidej https://github.com/vsajer/kino-doma a zkontroluj aktualizace.
-3. Nainstaluj Kino doma a spusť aplikaci. Otevři webové rozhraní.
-4. V Media Station X v Settings → Start Parameter → Setup zadej místní IP adresu Home Assistantu s portem 18746 a vyber test videa.
+3. Nainstaluj Kino doma. V nastavení aplikace pro přehrávání zapni sc_helper, ulož změny a restartuj aplikaci. Sdílení share_kra_lan může zůstat vypnuté.
+4. V Home Assistantu přes důvěryhodné HTTPS otevři aplikaci a stiskni Otevřít webové rozhraní. Při varování o certifikátu nepokračuj.
 
-Port 18746 používá HTTP bez přihlášení. Ponech ho pouze v důvěryhodné domácí síti. Aplikace nevyžaduje změny ochranného režimu ani přístup ke konfiguraci Home Assistantu.
+## Novinky → film → verze
 
-## Přehrávání v televizi
+1. Přihlas se ke KRA.sk. Vyber Novinky nebo Novinky dabované. Přečti si informace o použití registrace, potvrď souhlas a stiskni Načíst novinky.
+2. Do vyhledávání zadej celý název nebo jeho část, případně rok. Hledá se v načtených položkách, fungují české, slovenské i původní názvy bez ohledu na diakritiku. Pokud služba nabízí pokračování seznamu, použij Načíst další filmy.
+3. Vyber film. U dostupných verzí uvidíš údaje o kvalitě, jazyku, formátu, velikosti a zvuku podle toho, co dodá katalog. Vyber konkrétní verzi. V případě blokovaného automatického spuštění použij tlačítko ▶ přímo v přehrávači. Zpět na novinky zachová rozepsané hledání.
 
-Po aktualizaci znovu spusť Media Station X. Test MP4 a Test HLS přehrávají stejný 12sekundový klip. Pokud zůstala stará nabídka, obnov nastavení počáteční adresy.
+Chyba uvádí fázi, ve které nastala. Při HTTP 503 zkus načtení později. Chyba Novinek přichází před spuštěním videa. Pomůže rozlišit ji od chyb při výběru verze, v Helperu nebo při dekódování. Server předává původní formát bez převodu. Pokud prohlížeč film nedekóduje, zkus jinou dostupnou verzi.
 
-Volitelná položka KRA.sk je určena jen pro přímý, dočasný odkaz HTTPS na video z poddomény kra.sk, které smíš sdílet. V nastavení aplikace vyplň kra_url a zapni share_kra_lan. Ulož a restartuj aplikaci. Televize se připojí ke zdroji přímo. Stránka souboru, katalogové číslo ani jméno filmu nestačí. Nepoužívej heslo ani přihlašovací token.
+## Soukromí a relace
 
-Každý s přístupem k portu 18746 může po zapnutí získat odkaz. Ten zůstává v nastavení aplikace a může být v zálohách. Používej jen v důvěryhodné domácí síti. Po testu sdílení vypni, smaž adresu a restartuj aplikaci. Nesdílej konfiguraci ani výpis odkazu. Pokud odkaz vyprší nebo je vázaný na jiného klienta, přehrávání nemusí fungovat.
+Heslo posílá prohlížeč přímo službě KRA.sk. N100 dostává relaci pro jednotlivé dotazy. Katalog vyžaduje existující registraci Stream Cinema v souboru sc.json na přihlášeném účtu. Aplikace ji pouze čte. Při přehrání dostane relaci KRA.sk také místní SC Helper. Do nastavení aplikace nepatří uživatelské jméno, heslo ani přístupové údaje.
 
-## Přihlášení ke KRA.sk od verze 1.4.0
+Po 45 minutách nečinnosti v seznamu obnov Novinky. Přístup k vybranému videu je v aplikaci vázaný na přihlášeného uživatele a trvá nejvýše čtyři hodiny, případně kratší dobu podle platnosti zdroje. Spuštění další verze nahradí předchozí přístup k videu. Ukončením místní relace zrušíš výběr v této aplikaci.
 
-V Home Assistantu otevři přes důvěryhodnou adresu HTTPS aplikaci Kino doma a zvol Otevřít webové rozhraní. Při varování o certifikátu nepokračuj. Prohlížeč posílá heslo přímo KRA.sk. Klient v aplikaci používá relaci pro jednotlivé dotazy na předplatné, soubory a odkazy. Relaci neukládá na disk. Obnovení stránky ukončí místní relaci. Přihlášení nezapíná sdílení do TV. Názvy z katalogu samy neurčují soubor KRA.sk.
+SC Helper 1.22.1 je ve výchozím stavu vypnutý. Při zapnutém startu se stáhnou soubory třetí strany z cder.sk. Aplikace ověří tři kontrolní součty SHA-256 a spustí službu pod samostatným uživatelem uvnitř kontejneru. Služba má přístup k síti. Stav připravenosti na portu 18746 ověřuje místní odpověď Helperu.
 
-## SC Helper 1.22.1
+## Domácí síť a Media Station X
 
-V nastavení aplikace zapni sc_helper, ulož změny a restartuj aplikaci. Na portu 18746 zkontroluj stav po minutě. Při každém zapnutém startu se z cder.sk stahuje kód třetí strany. Aplikace ověří tři pevné kontrolní součty SHA-256 a spustí službu pod samostatným uživatelem uvnitř kontejneru. Služba má přístup k síti. Výchozí stav je vypnuto.
+Port 18746 používá HTTP bez přihlášení. Ponech ho pouze v důvěryhodné domácí síti. Slouží pro testovací videa a ukázkový seznam názvů. Výběr filmových verzí je dostupný jen v přihlášeném rozhraní aplikace.
 
-Stav běží potvrzuje odpověď místní služby. Tato verze nepředává Helperu relaci KRA.sk a neřeší autorizaci katalogu Stream Cinema ani automatické přehrání titulů.
-
-## Obnova registrace pro test 4K
-
-V zabezpečeném webovém rozhraní se přihlas ke KRA.sk a vyber obnovu ze sc.json. N100 použije existující registraci pro dotazy na Stream Cinema a při přehrání předá relaci KRA.sk místnímu Helperu. Zálohu nikdy nemění. Pokud chybí nebo je neplatná, test skončí bez nové registrace. Test vyžaduje českou 4K variantu Facing El Chapo a podporu formátu v prohlížeči.
+V Media Station X zadej v Settings → Start Parameter → Setup místní adresu Home Assistantu s portem 18746. Testy MP4 a HLS přehrávají stejný 12sekundový klip. Volitelné síťové sdílení zpřístupní přímý odkaz na vlastní video všem s přístupem k portu 18746. Do kra_url zadávej jen dočasnou adresu HTTPS z poddomény kra.sk, kterou smíš sdílet. Adresa může zůstat v zálohách. Po testu sdílení vypni, smaž adresu a restartuj aplikaci.

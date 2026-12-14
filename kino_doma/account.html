@@ -1,7 +1,86 @@
-<!doctype html><html lang="cs"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Kino doma</title>
-<style>body{margin:4vh auto;width:min(92%,780px);background:#101a29;color:white;font:18px/1.5 system-ui}video{width:100%;max-height:42vh}strong{color:#75e3cf}input,select{background:#24354a;color:white;font:inherit;padding:12px;border:0;border-radius:10px;max-width:95%}li{margin:12px 0}section{background:#192d44;padding:20px;border-radius:16px}label{display:block;margin:10px 0}label input{display:block;width:94%;margin-top:5px}button{background:#75e3cf;color:#101a29;font:inherit;font-weight:bold;border:0;border-radius:10px;padding:12px;cursor:pointer}small{display:block;margin-top:12px;color:#cddced}output{display:block;margin:12px 0}button:disabled{opacity:.6}</style>
-<h1>Kino doma · 1.6.1</h1><section><strong>KRA.sk</strong><div id="auth"><label>Jméno nebo e-mail<input id="user" autocomplete="off" spellcheck="false"></label><label>Heslo<input id="pwd" autocomplete="off" type="password"></label><button id="login">Přihlásit ke KRA.sk</button><small>Heslo odešle prohlížeč přímo službě KRA.sk. Pro ověření předplatného, výpis a přehrávání dostane klient na N100 dočasnou relaci při každém požadavku. Neukládá ji.</small></div>
-<output id="account" role="status"></output><div hidden id="session"><button id="end">Ukončit místní relaci</button><h2>Facing El Chapo · 4K CZ</h2><p>N100 načte sc.json z tvého účtu a ověří registraci u Stream Cinema. Záloha se nezmění. Relaci KRA.sk dostane při přehrávání místní SC Helper.</p><label><input id="agree" style="width:auto" type="checkbox"> Souhlasím s obnovou a použitím relace v Helperu</label><button id="sc">Obnovit ze sc.json a přehrát 4K</button><output id="scmsg" role="status"></output><h2 id="folder">Moje soubory KRA.sk</h2><button id="up" hidden>Zpět</button> <button id="reload">Obnovit</button><label>Hledat ve složce<input id="filter" type="search"></label><label><input id="other" type="checkbox" style="display:inline;width:auto"> Zobrazit i ostatní soubory</label><p id="count" role="status"></p><div id="files" style="max-height:42vh;overflow:auto"></div><label>Sdílený odkaz KRA.sk nebo ID<input id="ident" autocomplete="off" placeholder="https://kra.sk/file/…"></label><button id="play">Přehrát v prohlížeči</button><output id="result" role="status"></output></div></section><video id="video" controls playsinline></video><script>(()=>{
+<!doctype html>
+<html lang="cs">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kino doma</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--bg:#0d1726;--panel:#17283e;--edge:#30455c;--soft:#b6cadd;--sea:#79e2cc;--ink:#f3f8ff}
+body{margin:0 auto;width:min(94%,900px);padding:24px 0 56px;background:var(--bg);color:var(--ink);font:17px/1.45 system-ui,sans-serif}
+header,.row,.top{display:flex;align-items:center;gap:12px;flex-wrap:wrap;justify-content:space-between}
+h1,h2,h3,p{margin:0}h1{font-size:clamp(24px,5vw,34px);letter-spacing:-.04em}h2{font-size:1.35rem;line-height:1.23;overflow-wrap:anywhere}
+header{margin-bottom:20px}header b{font-size:.85rem;color:var(--sea);letter-spacing:.08em}
+section,details{background:var(--panel);border:1px solid var(--edge);padding:clamp(14px,3vw,24px);border-radius:18px;margin:14px 0}
+summary{cursor:pointer;font-weight:650}summary::marker{color:var(--sea)}
+input,button,select{font:inherit;border-radius:10px;border:1px solid #456077;padding:12px 14px;max-width:100%;color:var(--ink)}
+button{cursor:pointer;background:var(--sea);color:var(--bg);font-weight:680;border-color:transparent;line-height:1.3}
+button.light,select,input{background:#102036;color:var(--ink);border-color:#405973}
+button:disabled,select:disabled{opacity:.55;cursor:progress}button:hover:not(:disabled){filter:brightness(1.11)}
+:focus-visible{outline:3px solid #ffe79e;outline-offset:3px}
+input{display:block;width:100%;margin-top:5px}input[type=checkbox]{display:inline;width:20px;height:20px;vertical-align:middle;accent-color:var(--sea);margin:0 6px 0 0}
+label{display:block;margin:14px 0}output{display:block;overflow-wrap:anywhere}output:not(:empty),p,small{margin:12px 0}#account,small,.minor{font-size:.91rem;color:var(--soft)}small{display:block}#account{margin:0}#scmsg,#result{color:#ffe09f}
+#session .row{justify-content:flex-start}.row>select{flex:1}
+#end{font-size:.85rem;padding:8px 10px}.mark{font-size:.78rem;color:var(--sea);font-weight:750;letter-spacing:.1em;display:block;margin-bottom:8px;text-transform:uppercase}
+#cards,#choices{display:grid;gap:9px;margin:12px 0;max-height:58vh;overflow:auto;padding:5px;scroll-padding:5px}
+#cards{grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr))}
+button.card{display:flex;align-items:center;width:100%;text-align:left;background:#102036;color:var(--ink);padding:15px;gap:12px;border-color:var(--edge)}
+.card .label{flex:1;min-width:0;overflow-wrap:anywhere}.sub{display:block;color:var(--soft);font-size:.87rem;font-weight:420;margin-top:5px;line-height:1.4}.card .go{color:var(--sea);font-size:1.25rem}.card[aria-pressed=true]{border-color:var(--sea)}
+video{width:100%;display:block;max-height:68vh;border-radius:10px;background:#05090f;margin-top:12px;min-height:110px}
+#screen{scroll-margin:10px}#files{max-height:38vh;overflow:auto;padding:5px}#choices{max-height:none}
+#next{width:100%}#ask{font-size:.94rem;color:var(--soft)}#title{margin:14px 0 6px}
+[hidden]{display:none!important}
+@media(max-width:540px){body{font-size:16px;padding-top:14px}.row>select{min-width:100%}.row>button{width:100%}#cards{max-height:55vh}}
+</style>
+<header><h1>Kino doma</h1><b>1.7.0</b></header>
+<section id="auth">
+<span class="mark">KRA.sk</span>
+<h2>Přihlášení k účtu</h2>
+<label>Jméno nebo e-mail<input id="user" autocomplete="off" spellcheck="false"></label>
+<label>Heslo<input id="pwd" autocomplete="off" type="password"></label>
+<button id="login">Přihlásit ke KRA.sk</button>
+<small>Heslo posílá prohlížeč přímo službě KRA.sk. N100 dostane relaci k jednotlivým dotazům. Heslo se do nastavení neukládá.</small>
+</section>
+<div class="top"><output id="account" role="status"></output><button hidden id="end" class="light">Ukončit místní relaci</button></div>
+<div hidden id="session">
+<section id="browse">
+<div id="news">
+<span class="mark">Stream Cinema · Filmy</span>
+<div class="row"><select aria-label="Které novinky" id="feed"><option value="latest">Novinky</option><option value="latestd">Novinky dabované</option></select><button id="openNews">Načíst novinky</button></div>
+<label id="ask"><input id="agree" type="checkbox">Souhlasím s použitím své registrace Stream Cinema ze sc.json a s předáním relace KRA.sk místnímu SC Helperu při přehrávání. Záloha zůstane beze změny.</label>
+<div id="results" hidden>
+<label>Najít film v načtených novinkách<input type="search" id="find" placeholder="Český nebo původní název" autocomplete="off"></label>
+<div class="minor" id="total" role="status"></div><div id="cards"></div>
+<button class="light" id="next" hidden>Načíst další filmy</button>
+</div>
+</div>
+<div id="versions" hidden>
+<button id="back" class="light">← Zpět na novinky</button>
+<h2 id="title"></h2><p class="minor">Vyber verzi, kterou chceš přehrát.</p>
+<div id="choices"></div>
+</div>
+<output id="scmsg" role="status"></output>
+<button id="retry" class="light" hidden>Zkusit znovu</button>
+</section>
+<section id="screen" hidden>
+<span class="mark">Přehrávač</span><h2 id="now"></h2>
+<video id="video" controls playsinline preload="metadata"></video>
+<output id="result" role="status"></output>
+</section>
+<details id="privateFiles">
+<summary>Moje soubory KRA.sk a sdílený odkaz</summary>
+<h2 id="folder">Moje soubory KRA.sk</h2>
+<button id="up" class="light" hidden>Zpět</button> <button id="reload" class="light">Obnovit</button>
+<label>Hledat ve složce<input id="filter" type="search"></label>
+<label><input id="other" type="checkbox"> Zobrazit i ostatní soubory</label>
+<p id="count" role="status"></p><div id="files"></div>
+<label>Sdílený odkaz KRA.sk nebo ID<input id="ident" autocomplete="off" placeholder="https://kra.sk/file/…"></label>
+<button id="play">Přehrát v prohlížeči</button>
+<output id="fileStatus" role="status"></output>
+</details>
+</div>
+<script>
+(()=>{
+
 const el=id=>document.getElementById(id), v=el('video'), status=el('account'), result=el('result');
 if(location.protocol!=='https:'||!window.isSecureContext){el('auth').hidden=true;status.textContent='Otevři Home Assistant přes důvěryhodné HTTPS.';return}
 let sid='', controller=new AbortController();
@@ -59,7 +138,7 @@ el('login').onclick=async()=>{
  try{
  const login=await api('user/login',{data:{username,password}});
  if(!login.session_id)throw Error();
- sid=login.session_id;el('user').value='';el('auth').hidden=true;el('session').hidden=false;load();
+ sid=login.session_id;el('user').value='';el('auth').hidden=true;el('session').hidden=el('end').hidden=false;
  status.textContent='Přihlášeno. N100 ověřuje předplatné…';
  const active=sid;
  try{const info=await api('user/info',{session_id:sid,data:{}});const d=info.data?.days_left;
@@ -69,31 +148,156 @@ el('login').onclick=async()=>{
  finally{el('login').disabled=false}
 };
 el('play').onclick=async()=>{
+ const fileStatus=el('fileStatus');
  const ident=parseId(el('ident').value.trim()),active=sid;
- if(!sid||!/^[a-zA-Z0-9_-]+$/.test(ident)){result.textContent='Vyber soubor nebo vlož odkaz KRA.sk ve tvaru /file/ID.';return}
- el('play').disabled=true;result.textContent='Získávám odkaz…';
+ if(!sid||!/^[a-zA-Z0-9_-]+$/.test(ident)){fileStatus.textContent='Vyber soubor nebo vlož odkaz KRA.sk ve tvaru /file/ID.';return}
+ el('play').disabled=true;el('browse').inert=true;fileStatus.textContent='Získávám odkaz…';
  try{const j=await api('file/download',{session_id:sid,data:{ident}});
  if(active!==sid)return;
  const u=new URL(j.data.link);if(u.protocol!=='https:'||!u.hostname.endsWith('.kra.sk')||u.username||u.password||u.port)throw Error();
- v.src=u.href;v.scrollIntoView({block:'nearest'});result.textContent='Odkaz získán. Spusť video.';v.play().catch(()=>{});
- }catch{if(active===sid)result.textContent='KRA.sk nevrátilo použitelný odkaz.'}
- finally{el('play').disabled=false}
+ fileStatus.textContent='';startVideo(u.href,'Soubor KRA.sk');
+ }catch{if(active===sid)fileStatus.textContent='KRA.sk nevrátilo použitelný odkaz.'}
+ finally{el('play').disabled=false;el('browse').inert=false}
 };
-v.onplaying=()=>{if(sid&&v.src.startsWith('https:'))result.textContent='Video z KRA.sk se přehrává.'};
-v.onerror=()=>{if(sid)result.textContent='Prohlížeč video neotevřel. Zkontroluj formát a platnost odkazu.'};
-el('sc').onclick=async()=>{
- if(!sid||!el('agree').checked){el('scmsg').textContent='Nejdřív potvrď předání relace.';return}
- const active=sid;el('sc').disabled=true;el('scmsg').textContent='Kontroluji registraci a dostupnost filmu…';
- try{
- const out=await api('sc/register',{session_id:active,consent:true,restore:true});
- if(sid!==active)return;
- el('scmsg').textContent=out.message;
- if(/^[a-f0-9-]{36}$/.test(out.ticket)){
- v.src='./watch/'+out.ticket;v.scrollIntoView({block:'nearest'});v.play().catch(()=>{if(active===sid)result.textContent='Zkus spustit video ručně nebo ověř podporu formátu.'})
+let movies=[],nextKey=null,selected=null,catalogRun=0,lastAction=null,filesStarted=false;
+const fold=s=>String(s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
+const join=xs=>xs.filter(Boolean).join(' · ');
+function card(title,details,symbol,action){
+ const button=document.createElement('button');
+ button.className='card';
+ const label=document.createElement('span');
+ label.className='label';label.textContent=title;
+ for(const text of details.filter(Boolean)){
+  const sub=document.createElement('span');sub.className='sub';sub.textContent=text;label.append(sub)
  }
- }catch{if(sid===active)el('scmsg').textContent='Spojení se službou selhalo.'}finally{el('sc').disabled=false}
+ const arrow=document.createElement('span');arrow.className='go';arrow.textContent=symbol;arrow.setAttribute('aria-hidden','true');
+ button.append(label,arrow);button.onclick=action;return button
+}
+function showMovies(){
+ const terms=fold(el('find').value).split(/\s+/);
+ const items=movies.filter(m=>{
+  const hay=fold([...m.aliases,m.year].join(' '));
+  return terms.every(t=>hay.includes(t))
+ });
+ const box=el('cards');box.replaceChildren();
+ for(const m of items){
+  const button=card(m.title,[join([m.year,m.original])],'›',()=>chooseMovie(m,button));
+  box.append(button)
+ }
+ el('total').textContent=items.length?'Zobrazeno '+items.length+' z '+movies.length+' filmů.':'Žádná shoda v načtených filmech.';
+ el('next').hidden=!nextKey;
+}
+function busy(value){
+ el('browse').setAttribute('aria-busy',String(value));
+ for(const b of el('browse').querySelectorAll('button,select,input'))b.disabled=value;
+ el('play').disabled=value;
+}
+function clearNotice(){
+ lastAction=null;el('retry').hidden=true;el('scmsg').textContent='';
+}
+function resetNews(){
+ movies=[];nextKey=null;selected=null;el('find').value='';
+ for(const id of ['choices','cards'])el(id).replaceChildren();
+ el('versions').hidden=el('results').hidden=true;el('news').hidden=false;el('openNews').textContent='Načíst novinky';
+ clearNotice()
+}
+async function run(action,options,progress,done){
+ if(!sid||!el('agree').checked){
+  el('scmsg').textContent='Pro pokračování potvrď použití registrace a relace.';el('agree').focus();return
+ }
+ const n=++catalogRun;
+ clearNotice();busy(true);el('scmsg').textContent=progress;
+ try{
+  const out=await api('sc/'+action,{session_id:sid,restore:true,consent:true,...options});
+  if(n!==catalogRun)return;
+  if(out.message){
+   el('scmsg').textContent=out.message;
+   lastAction=()=>run(action,options,progress,done);
+   el('retry').hidden=false;
+   return;
+  }
+  el('scmsg').textContent='';done(out);
+ }catch{
+  if(n===catalogRun){
+   el('scmsg').textContent='Spojení s Kino doma se nezdařilo. Zkontroluj připojení.';
+   lastAction=()=>run(action,options,progress,done);el('retry').hidden=false;
+  }
+ }finally{if(n===catalogRun)busy(false)}
+}
+el('retry').onclick=()=>lastAction?.();
+function loadNews(more=false){
+ run(more?'next':'news',more?{key:nextKey}:{feed:el('feed').value},'Načítám novinky ze Stream Cinema…',out=>{
+  movies=more?movies.concat(out.items):out.items;
+  nextKey=out.next;el('ask').hidden=true;el('results').hidden=false;
+  el('openNews').textContent='Obnovit novinky';showMovies();
+  if(!more)el('cards').scrollTop=0;
+ })
+}
+el('openNews').onclick=()=>loadNews();
+el('feed').onchange=()=>{
+ resetNews();
+ if(el('agree').checked)loadNews()
 };
-function clear(){if(sid)fetch('./kra/sc/end',{method:'POST',mode:'same-origin',keepalive:true,redirect:'error',headers:{'Content-Type':'application/json','X-Kino':'1'},body:JSON.stringify({session_id:sid})}).catch(()=>{});el('agree').checked=false;el('scmsg').textContent='';generation++;files=[];path=[];el('files').replaceChildren();el('filter').value='';el('folder').textContent='';sid='';controller.abort();controller=new AbortController();for(const id of ['user','pwd','ident'])el(id).value='';el('auth').hidden=false;el('session').hidden=true;status.textContent=result.textContent='';v.pause();v.removeAttribute('src');v.load()}
-el('end').onclick=clear;window.addEventListener('pagehide',clear);
+el('find').oninput=showMovies;
+el('next').onclick=()=>loadNews(true);
+function chooseMovie(movie,button){
+ selected=button;el('news').hidden=true;el('versions').hidden=false;
+ el('title').textContent=join([movie.title,movie.year]);
+ el('choices').replaceChildren();
+ el('browse').scrollIntoView({block:'start'});
+ run('variants',{key:movie.key},'Zjišťuji dostupné verze…',out=>{
+  for(const s of out.items){
+   const variant=join([s.quality,s.lang]);
+   const b=card(variant,[join([s.video,s.size,s.rate]),s.audio],'▶',()=>{
+    run('play',{key:s.key},'Připravuji '+variant+' v SC Helperu…',data=>{
+     if(!/^[a-f0-9-]{36}$/.test(data.ticket))throw Error();
+     for(const line of el('choices').children)line.setAttribute('aria-pressed',String(line===b));
+     startVideo('./watch/'+data.ticket,join([movie.title,variant]));
+    })
+   });
+   el('choices').append(b)
+  }
+ })
+}
+el('back').onclick=()=>{
+ clearNotice();el('versions').hidden=true;el('news').hidden=false;
+ if(selected?.isConnected)selected.focus()
+};
+function startVideo(url,title){
+ el('now').textContent=title;
+ el('screen').hidden=false;
+ result.textContent='Čekám na první snímek…';
+ v.src=url;el('screen').scrollIntoView({block:'nearest'});
+ v.play().catch(e=>{
+  if(sid&&!v.error&&e.name==='NotAllowedError')result.textContent='Prohlížeč vyžaduje ruční spuštění. Stiskni ▶ na videu.'
+ })
+}
+v.onplaying=()=>{
+ if(!sid)return;
+ const dims=v.videoWidth&&v.videoHeight?' · '+v.videoWidth+' × '+v.videoHeight:'';
+ result.textContent='Přehrává se'+dims+'.'
+};
+v.onerror=()=>{
+ if(!sid)return;
+ result.textContent=({2:'Přenos se přerušil. Vyber verzi znovu.',3:'Chyba dekódování. Zkus jinou verzi filmu.',4:'Přehrávač nemohl otevřít zdroj. Zkontroluj dostupnost a podporu formátu.'})[v.error?.code]||'Video se nepodařilo otevřít.'
+};
+el('privateFiles').ontoggle=()=>{
+ if(sid&&el('privateFiles').open&&!filesStarted){filesStarted=true;load()}
+};
+function clear(){
+ if(sid)fetch('./kra/sc/end',{method:'POST',mode:'same-origin',keepalive:true,redirect:'error',headers:{'Content-Type':'application/json','X-Kino':'1'},body:JSON.stringify({session_id:sid})}).catch(()=>{});
+ sid='';catalogRun++;generation++;controller.abort();controller=new AbortController();
+ busy(false);resetNews();filesStarted=false;files=[];path=[];el('files').replaceChildren();
+ el('ask').hidden=false;el('agree').checked=false;el('privateFiles').open=false;
+ el('feed').value='latest';
+ for(const id of ['user','pwd','ident','filter'])el(id).value='';
+ for(const id of ['folder','fileStatus','now','title','total','count'])el(id).textContent='';
+ el('auth').hidden=false;el('session').hidden=el('end').hidden=el('screen').hidden=true;
+ status.textContent=result.textContent='';
+ v.pause();v.removeAttribute('src');v.load()
+}
+el('end').onclick=clear;
+window.addEventListener('pagehide',clear);
 })();
-</script></html>
+</script>
+</html>

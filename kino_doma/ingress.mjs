@@ -1,4 +1,4 @@
-import {register,lookup,forget} from './sc.mjs';
+import {catalog,lookup,forget} from './sc.mjs';
 import {Readable} from 'node:stream';
 import {pipeline} from 'node:stream/promises';
 import http from 'node:http';
@@ -20,7 +20,7 @@ export async function kra(path,input,request=fetch){
  if(path==='file/list'){
   const files=Array.isArray(info)?info:info?.files;
   if(!Array.isArray(files))throw Error();
-  return {data:files.map(f=>Object.fromEntries(['name','filename','type','kind','mime','mime_type','is_directory','is_dir','is_folder','folder','ident','id'].filter(k=>['string','number','boolean'].includes(typeof f?.[k])).map(k=>[k,f[k]])))};
+  return {data:files.filter(f=>String(f?.name||f?.filename).toLowerCase()!=='sc.json').map(f=>Object.fromEntries(['name','filename','type','kind','mime','mime_type','is_directory','is_dir','is_folder','folder','ident','id'].filter(k=>['string','number','boolean'].includes(typeof f?.[k])).map(k=>[k,f[k]])))};
  }
  if(path==='file/download'){
   const url=new URL(info.link);
@@ -39,7 +39,8 @@ export function ingress(q,r){
   const range=q.headers.range;if(range&&!/^bytes=\d+-\d*$/.test(range))return reject();
   const controller=new AbortController();r.on('close',()=>controller.abort());
   (async()=>{
-   const up=await fetch(src,{redirect:'error',headers:range?{Range:range}:{},signal:controller.signal});
+   const up=await fetch(src,{redirect:'error',headers:{'Accept-Encoding':'identity',...(range?{Range:range}:{})},signal:controller.signal});
+   if(up.status===416){controller.abort();return send(416,'text/plain','Range unavailable')}
    if(![200,206].includes(up.status)||!up.body){controller.abort();return send(502,'text/plain','Video unavailable')}
    for(const h of ['content-length','content-range','accept-ranges'])if(up.headers.has(h))r.setHeader(h,up.headers.get(h));
    const type=up.headers.get('content-type')?.split(';')[0];
@@ -55,7 +56,9 @@ export function ingress(q,r){
  let msg='';q.setEncoding('utf8');
  q.on('data',s=>{msg+=s;if(msg.length>4096)q.destroy()});
  q.on('end',async()=>{try{const input=JSON.parse(msg);
- const out=q.url==='/kra/sc/register'?await register(input,user):q.url==='/kra/sc/end'?(forget(input.session_id,user),{}):await kra(q.url.slice(5),input);send(200,'application/json',JSON.stringify(out))}catch{send(502,'application/json','{"error":true}')}});
+ const route=/^\/kra\/sc\/(news|next|variants|play)$/.exec(q.url);
+ const out=route?await catalog(route[1],input,user):q.url==='/kra/sc/end'?(forget(input.session_id,user),{}):await kra(q.url.slice(5),input);
+ send(200,'application/json',JSON.stringify(out))}catch{send(502,'application/json','{"error":true}')}});
 }
 export function startIngress(){
  http.createServer(ingress).on('error',()=>console.error('Ingress unavailable')).listen(8099,'0.0.0.0');

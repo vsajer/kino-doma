@@ -4,7 +4,7 @@ import http from 'node:http';
 import fs from 'node:fs';
 const clip=Buffer.from(fs.readFileSync('test.b64','ascii'),'base64'),data=JSON.parse(fs.readFileSync('catalog.json','utf8').trim());
 const page=fs.readFileSync('index.html');
-const version='1.6.1';
+const version='1.7.0';
 const playlist=fs.readFileSync('test.m3u8');
 const segments=JSON.parse(fs.readFileSync('hls.json','utf8'));
 const configPath=process.env.OPTIONS_PATH||'/data/options.json';
@@ -73,4 +73,3 @@ http.createServer((q,r)=>{
  code=206;r.setHeader('Content-Range','bytes '+a+'-'+b+'/'+clip.length)}
  send(code,'video/mp4',clip.subarray(a,b+1))
 }).listen(18746,process.env.BIND||'0.0.0.0');
-

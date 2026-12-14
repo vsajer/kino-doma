@@ -1,7 +1,7 @@
 name: "Kino doma"
-version: "1.6.1"
+version: "1.7.0"
 slug: kino_doma
-description: "Test videa pro Media Station X a webový přehled názvů filmů a seriálů."
+description: "Filmové novinky, výběr verzí a webový přehrávač. Testy videa pro Media Station X."
 arch:
   - amd64
 startup: application

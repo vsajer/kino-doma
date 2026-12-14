@@ -1,3 +1,10 @@
+## 1.7.0
+
+- Novinky a Novinky dabované v přihlášeném rozhraní, hledání podle názvů a roku, načítání dalších stran.
+- Výběr dostupné verze KRA.sk a spuštění ve webovém přehrávači bez zadávání ID.
+- Samostatné zprávy pro chyby seznamu, verzí, zdroje, Helperu a přehrávače.
+- Delší místní přístup k přehrávání a oddělení od seznamu vlastních souborů.
+
 ## 1.6.1
 
 - Test obnovení registrace ze sc.json bez zápisu do účtu. Opraven nadpis přihlášení.

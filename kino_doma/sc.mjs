@@ -1,28 +1,46 @@
 import {createHash,randomUUID} from 'node:crypto';
 import {helperState,helperOrigin} from './helper.mjs';
-const sessions=new Map(),busy=new Set();
-setInterval(()=>{for(const [k,v] of sessions)if(v.until<Date.now())sessions.delete(k)},60000).unref();
+
+const sessions=new Map();
 const host='https://stream-cinema.online/kodi';
 const id=randomUUID();
+const feeds={latest:'Novinky',latestd:'Novinky dabované'};
+const keyOf=(user,sid)=>createHash('sha256').update(JSON.stringify([user,sid])).digest('hex');
+const isPath=p=>typeof p==='string'&&/^\/[A-Za-z0-9_/-]{1,512}$/.test(p)&&!p.includes('//');
+const clean=(value,n=145)=>typeof value==='string'?value.replace(/\[(?:\/?(?:B|I|COLOR|LIGHT|UPPERCASE|LOWERCASE|CR)(?:\s+[^\]]+)?)\]/gi,'').replace(/[\u0000-\u001f]/g,' ').replace(/\s+/g,' ').trim().slice(0,n):'';
+const ttl=45*60*1000;
+const watchTTL=4*60*60*1000;
+function purge(){
+ for(const [key,s] of sessions){
+  if(s.busy)continue;
+  if(s.until<=Date.now()){s.films.clear();s.variants.clear();s.next=null}
+  if(s.watch?.until<=Date.now())s.watch=null;
+  if(!s.watch&&s.until<=Date.now())sessions.delete(key);
+ }
+}
+setInterval(purge,60000).unref();
 function fail(message){throw Object.assign(new Error(message),{name:'KinoError'})}
-async function json(request,url,params,label){
- const response=await request(url,{...params,redirect:'error',signal:AbortSignal.timeout(20000)});
- if(!response.ok)fail(label+' · HTTP '+response.status);
- const value=await response.json();
- if(!value||value.error)fail(label+' · služba požadavek odmítla.');
+async function json(request,url,params,label,timeout=20000){
+ let response;
+ try{response=await request(url,{...params,redirect:'error',signal:AbortSignal.timeout(timeout)})}
+ catch(e){fail(label+' · '+(e.name==='TimeoutError'?'vypršel časový limit.':'spojení selhalo.'))}
+ if(!response.ok){
+  const retry=response.headers.get('retry-after');
+  const later=/^\d{1,5}$/.test(retry)?' Zkus znovu za '+retry+' s.':'';
+  await response.body?.cancel().catch(()=>{});
+  fail(label+' · HTTP '+response.status+'.'+later);
+ }
+ const value=await response.json().catch(()=>null);
+ if(!value||typeof value!=='object')fail(label+' · neplatná odpověď.');
+ if(value.error||value.system?.msgERROR)fail(label+' · služba oznámila chybu.');
  return value;
 }
-const isPath=p=>typeof p==='string'&&/^\/[A-Za-z0-9_/-]{1,512}$/.test(p)&&!p.includes('//');
-export async function register(input,user,request=fetch){
- const sid=input?.session_id;
- if(input?.restore!==true||input?.consent!==true||typeof sid!=='string'||!sid||sid.length>512||!user)throw Error();
- const key=createHash('sha256').update(JSON.stringify([user,sid])).digest('hex');
- if(busy.has(key))return {message:'Požadavek již běží.'};
- busy.add(key);
- try{
- const headers={'User-Agent':'KinoDoma/1.6.1','X-Uuid':id,Accept:'application/json'};
+
+// Use the existing read-only account flow for one operation. Never keep
+// credentials in movie selections or return service paths to the browser.
+async function openCatalog(sid,request){
+ const headers={'User-Agent':'KinoDoma/1.7.0','X-Uuid':id,Accept:'application/json'};
  const query=new URLSearchParams({DV:1,HDR:1,lang:'cs',old:1,pro:'kraska',skin:'KinoDoma',uid:id,ver:'2.0'});
- for(const [k,v] of sessions)if(v.until<Date.now())sessions.delete(k);
 
  const files=await json(request,'https://api.kra.sk/api/file/list',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({session_id:sid,data:{parent:null,filter:'sc.json'}})},'Kontrola registrace');
  const list=Array.isArray(files.data)?files.data:files.data?.files;
@@ -42,39 +60,124 @@ export async function register(input,user,request=fetch){
  const token=data.toString('utf8').trim();
  data.fill(0);
  if(!/^[-_a-zA-Z0-9]{32}$/.test(token))fail('Neplatný formát zálohy. Soubor zůstal beze změny.');
- const auth={until:Date.now()+3600000};sessions.set(key,auth);
- const get=path=>{
- if(!isPath(path))fail('Neplatná cesta katalogu.');
- return json(request,host+path+'?'+query,{headers:{...headers,'X-AUTH-TOKEN':token}},'Katalog Stream Cinema');
+ return async (path,label,params=null)=>{
+  if(!isPath(path))fail(label+' · neplatná položka.');
+  const q=new URLSearchParams(query);
+  if(params)for(const [k,v] of params)if(!query.has(k))q.append(k,v);
+  q.sort();
+  return json(request,host+path+'?'+q,{headers:{...headers,'X-AUTH-TOKEN':token}},label);
  };
- let film;
- for(const path of ['/FMovies/latest','/FMovies/popular']){
-  const catalog=await get(path);
-  film=catalog.menu?.find(m=>String(m.id)==='71724'&&m.unique_ids?.imdb==='tt39390497');
-  if(film)break;
+}
+function nextPage(row,feed){
+ if(typeof row?.url!=='string'||row.url.length>2048)return null;
+ const [path,query]=row.url.split('?');
+ if(path!=='/FMovies/'+feed||!query)return null;
+ const params=new URLSearchParams(query);
+ const out=new URLSearchParams();
+ for(const [k,v] of params){
+  if(/^(pg|view|limit|page|typ|y|of|od|dub|mu\[\d*\])$/.test(k)&&/^[A-Za-z0-9_.,-]{0,80}$/.test(v))out.append(k,v);
  }
- if(!film?.url?.startsWith('/Play/'))fail('Facing El Chapo není v novinkách ani mezi populárními filmy.');
- const movie=await get(film.url);
- const stream=movie.strms?.find(s=>s.provider==='kraska'&&s.quality==='4K'&&s.lang==='CZ');
- if(!stream)fail('Varianta 4K CZ není dostupná.');
- if(helperState!=='ready'||!helperOrigin)fail('SC Helper není připraven.');
- const info=await get(stream.url);
+ if(!out.has('page')&&!out.has('pg'))return null;
+ return out;
+}
+function asFilm(row,films){
+ if(row?.type!=='video'||!isPath(row.url)||!row.url.startsWith('/Play/'))return null;
+ const loc=row.i18n_info||{};
+ const names=[loc.cs,loc.sk,loc.en,row.info,row].flatMap(x=>{
+  if(!x)return [];
+  return [x.otitle,x.title?.split?.(' - [B]')[0],x.originaltitle].map(t=>clean(t)).filter(Boolean);
+ });
+ const title=names[0];
+ if(!title)return null;
+ const aliases=[...new Set(names)].slice(0,7);
+ const original=clean(loc.en?.otitle)||clean(loc.en?.title?.split?.(' - [B]')[0]);
+ const year=/^\d{4}$/.test(row.info?.year)?String(row.info.year):'';
+ const key=randomUUID();
+ films.set(key,row.url);
+ return {key,title,aliases,original:original!==title?original:'',year};
+}
+function asStream(s,variants){
+ if(s?.provider!=='kraska'||!isPath(s.url))return null;
+ const key=randomUUID();
+ variants.set(key,s.url);
+ return {key,quality:clean(s.quality,30)||'Verze bez označení',lang:clean(s.lang,50),
+  video:clean(s.vinfo,90),audio:clean(s.ainfo,180).replace(/^\s*,\s*/,''),size:clean(s.size,30),
+  rate:Number(s.bitrate)>0&&Number(s.bitrate)<1e10?(Number(s.bitrate)/1e6).toFixed(1).replace('.',',')+' Mb/s':''};
+}
+const expired='Výběr už neplatí. Otevři Novinky znovu.';
+export async function catalog(action,input,user,request=fetch){
+ const sid=input?.session_id;
+ if(input?.consent!==true||input?.restore!==true||typeof sid!=='string'||!sid||sid.length>512||!user)throw Error();
+ const key=keyOf(user,sid);
+ purge();
+ let s=sessions.get(key);
+ if(s?.busy)return {message:'Počkej na dokončení předchozího požadavku.'};
+ if(!s){
+  if(action!=='news')return {message:expired};
+  if(sessions.size>=64)return {message:'Příliš mnoho otevřených relací.'};
+  s={films:new Map(),variants:new Map(),until:Date.now()+ttl};
+  sessions.set(key,s);
+ }
+ s.busy=true;
+ let phase='Obnova registrace';
+ try{
+  if(action==='news'||action==='next'){
+   const next=action==='next';
+   const feed=next?s.feed:input.feed;
+   if(!Object.hasOwn(feeds,feed)||typeof feed!=='string'||(next&&(!s.next||s.nextKey!==input.key)))fail(expired);
+   const get=await openCatalog(sid,request);
+   phase=feeds[feed];
+   const data=await get('/FMovies/'+feed,phase,next?s.next:null);
+   if(!Array.isArray(data.menu))fail(phase+' · chybí seznam filmů.');
+   const films=next?new Map(s.films):new Map();
+   const items=data.menu.slice(0,500).map(row=>asFilm(row,films)).filter(Boolean);
+   if(!items.length)fail(phase+' · žádné přehratelné filmové položky.');
+   const continuation=films.size>=1000?null:nextPage(data.menu.find(x=>x?.type==='next'),feed);
+   if(sessions.get(key)!==s)fail(expired);
+   s.films=films;s.variants.clear();s.feed=feed;s.next=continuation;
+   s.nextKey=continuation?randomUUID():null;
+   s.until=Date.now()+ttl;
+   return {items,next:s.nextKey};
+  }
+  if(action==='variants'){
+   const path=s.films.get(input.key);
+   if(!path)fail(expired);
+   const get=await openCatalog(sid,request);
+   phase='Verze filmu';
+   const movie=await get(path,phase);
+   const variants=new Map();
+   if(!Array.isArray(movie.strms))fail(phase+' · služba nevrátila seznam verzí.');
+   const items=movie.strms.slice(0,150).map(row=>asStream(row,variants)).filter(Boolean);
+   if(sessions.get(key)!==s)fail(expired);
+   s.variants=variants;s.until=Date.now()+ttl;
+   return {items,message:items.length?'':'Film nemá dostupnou verzi na KRA.sk.'};
+  }
+  if(action!=='play')fail('Neznámá volba.');
+  const path=s.variants.get(input.key);
+  if(!path)fail(expired);
+  if(helperState!=='ready'||!helperOrigin)fail('SC Helper není připraven. Zkontroluj jeho stav.');
+  const get=await openCatalog(sid,request);
+  phase='Vybraná verze';
+  const info=await get(path,phase);
+  if(sessions.get(key)!==s)fail(expired);
+  phase='SC Helper';
  const version='v'+info.version,value=info[version];
  if(!/^v\d+$/.test(version)||typeof value!=='string'||!value||value.length>4096)fail('Chybí údaje pro přehrání.');
- const local=await json(request,helperOrigin+'/play?'+new URLSearchParams({ident:version+':'+value,token:sid}),{},'SC Helper');
+ const local=await json(request,helperOrigin+'/play?'+new URLSearchParams({ident:version+':'+value,token:sid}),{},'SC Helper',35000);
  const source=new URL(local.url);
  if(source.origin!==helperOrigin||source.username||source.password||!/^\/stream\/[a-zA-Z0-9_-]+$/.test(source.pathname)||source.search||source.hash)throw Error();
- if(sessions.get(key)!==auth)throw Error();
- auth.source=source.href;auth.ticket=randomUUID();auth.user=user;
- return {message:'Zdroj 4K CZ připraven.',ticket:auth.ticket};
+  if(sessions.get(key)!==s)fail(expired);
+  const ticket=randomUUID();
+  s.watch={source:source.href,ticket,user,until:Date.now()+watchTTL};
+  s.until=Date.now()+ttl;
+  return {ticket};
  }catch(e){
- const prefix=sessions.has(key)?'Záloha načtena. ':'';
- return {message:prefix+(e.name==='KinoError'?e.message:'Požadavek se nezdařil. Zkontroluj spojení a stav služeb.')};
- }finally{busy.delete(key)}
+  return {message:e.name==='KinoError'?e.message:phase+' · požadavek se nezdařil.'};
+ }finally{s.busy=false}
 }
 export function lookup(ticket,user){
- for(const a of sessions.values())if(a.user===user&&a.ticket===ticket&&a.until>Date.now()&&a.source?.startsWith(helperOrigin+'/stream/'))return a.source;
+ for(const {watch} of sessions.values()){
+  if(watch&&watch.user===user&&watch.ticket===ticket&&watch.until>Date.now()&&watch.source.startsWith(helperOrigin+'/stream/'))return watch.source;
+ }
 }
-export function forget(sid,user){
- sessions.delete(createHash('sha256').update(JSON.stringify([user,sid])).digest('hex'));
-}
+export function forget(sid,user){sessions.delete(keyOf(user,sid))}
