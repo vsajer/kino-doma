@@ -29,6 +29,6 @@ V nastavení aplikace zapni sc_helper, ulož změny a restartuj aplikaci. Na por
 
 Stav běží potvrzuje odpověď místní služby. Tato verze nepředává Helperu relaci KRA.sk a neřeší autorizaci katalogu Stream Cinema ani automatické přehrání titulů.
 
-## Experimentální test Stream Cinema 1.6.0
+## Obnova registrace pro test 4K
 
-Ve webovém rozhraní přes HTTPS po přihlášení ke KRA.sk najdeš test Facing El Chapo 4K CZ. Vyžaduje funkční SC Helper. Spuštění vyžaduje výslovný souhlas s předáním relace účtu službě Stream Cinema a místnímu Helperu. Relace umožňuje přístup k účtu. Při zjištění sc.json nebo při chybě kontroly souborů se nová registrace neprovede. Aplikace nepřepisuje zálohy. Nový token zůstává pouze v paměti až hodinu. Případná registrace u služby může přetrvat. Přijetí registrace, schválení klienta a přehrávání skutečného filmu zatím nebylo ověřeno. Přehrávač nepřevádí formáty.
+V zabezpečeném webovém rozhraní se přihlas ke KRA.sk a vyber obnovu ze sc.json. N100 použije existující registraci pro dotazy na Stream Cinema a při přehrání předá relaci KRA.sk místnímu Helperu. Zálohu nikdy nemění. Pokud chybí nebo je neplatná, test skončí bez nové registrace. Test vyžaduje českou 4K variantu Facing El Chapo a podporu formátu v prohlížeči.

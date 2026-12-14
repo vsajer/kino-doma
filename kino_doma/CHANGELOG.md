@@ -1,3 +1,7 @@
+## 1.6.1
+
+- Test obnovení registrace ze sc.json bez zápisu do účtu. Opraven nadpis přihlášení.
+
 ## 1.6.0
 
 - Volitelný test registrace Stream Cinema a výběru Facing El Chapo 4K CZ přes přihlášené rozhraní.
