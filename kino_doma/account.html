@@ -31,7 +31,7 @@ video{width:100%;display:block;max-height:68vh;border-radius:10px;background:#05
 [hidden]{display:none!important}
 @media(max-width:540px){body{font-size:16px;padding-top:14px}.row>select{min-width:100%}.row>button{width:100%}#cards{max-height:55vh}}
 </style>
-<header><h1>Kino doma</h1><b>1.7.1</b></header>
+<header><h1>Kino doma</h1><b>1.7.2</b></header>
 <section id="auth">
 <span class="mark">KRA.sk</span>
 <h2>Přihlášení k účtu</h2>
@@ -46,7 +46,13 @@ video{width:100%;display:block;max-height:68vh;border-radius:10px;background:#05
 <div id="news">
 <span class="mark">Stream Cinema · Filmy</span>
 <div class="row"><select aria-label="Které novinky" id="feed"><option value="latest">Novinky</option><option value="latestd">Novinky dabované</option></select><button id="openNews">Načíst novinky</button></div>
-<label id="ask"><input id="agree" type="checkbox">Souhlasím s použitím své registrace Stream Cinema ze sc.json a s předáním relace KRA.sk místnímu SC Helperu při přehrávání. Záloha zůstane beze změny.</label>
+<details><summary>Filtry streamu</summary>
+<label>HDR <select id="hdrMode"><option value="1">Povolit</option><option value="0">Vyloučit</option><option value="2">Pouze HDR</option></select></label>
+<label>Dolby Vision <select id="dvMode"><option value="0">Vyloučit</option><option value="1">Povolit</option><option value="2">Pouze DV</option></select></label>
+<label><input type="checkbox" id="onlyDub"> Pouze dabing</label>
+<label><input type="checkbox" id="onlyAtmos"> Pouze Atmos</label>
+<p>Filtry se použijí při načtení novinek.</p></details>
+<label id="ask"><input id="agree" type="checkbox">Souhlasím s předáním relace KRA.sk službě Stream Cinema pro aktualizaci své registrace a s použitím registrace Stream Cinema ze sc.json a s předáním relace KRA.sk místnímu SC Helperu při přehrávání. Záloha zůstane beze změny.</label>
 <div id="results" hidden>
 <label>Najít film v načtených novinkách<input type="search" id="find" placeholder="Český nebo původní název" autocomplete="off"></label>
 <div class="minor" id="total" role="status"></div><div id="cards"></div>
@@ -208,7 +214,7 @@ async function run(action,options,progress,done){
  const n=++catalogRun;
  clearNotice();busy(true);el('scmsg').textContent=progress;
  try{
-  const out=await api('sc/'+action,{session_id:sid,restore:true,consent:true,...options});
+  const out=await api('sc/'+action,{session_id:sid,restore:true,consent:true,updateRegistration:true,...options});
   if(n!==catalogRun)return;
   if(out.message){
    el('scmsg').textContent=out.message;
@@ -226,7 +232,7 @@ async function run(action,options,progress,done){
 }
 el('retry').onclick=()=>lastAction?.();
 function loadNews(more=false){
- run(more?'next':'news',more?{key:nextKey}:{feed:el('feed').value},'Načítám novinky ze Stream Cinema…',out=>{
+ run(more?'next':'news',more?{key:nextKey}:{feed:el('feed').value,filters:{HDR:el('hdrMode').value,DV:el('dvMode').value,...(el('onlyDub').checked?{dub:1}:{}),...(el('onlyAtmos').checked?{atmos:1}:{})}},'Načítám novinky ze Stream Cinema…',out=>{
   movies=more?movies.concat(out.items):out.items;
   nextKey=out.next;el('ask').hidden=true;el('results').hidden=false;
   el('openNews').textContent='Obnovit novinky';showMovies();

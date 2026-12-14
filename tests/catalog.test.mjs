@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 
 // No network calls, Kodi profile or real account data are needed.
 const src=readFileSync(new URL('../kino_doma/sc.mjs',import.meta.url),'utf8');
-const fake=src.replace("import {helperState,helperOrigin} from './helper.mjs';","const helperState='ready',helperOrigin='http://127.0.0.1:12345';");
+const fake=src.replace("import {installationId} from './installation.mjs';","const installationId=randomUUID;").replace("import {helperState,helperOrigin} from './helper.mjs';","const helperState='ready',helperOrigin='http://127.0.0.1:12345';");
 assert.notEqual(fake,src);
 const {catalog,lookup,forget}=await import('data:text/javascript;base64,'+Buffer.from(fake).toString('base64'));
 const input={session_id:'only-for-tests',consent:true,restore:true,feed:'latest'};
@@ -18,7 +18,11 @@ function setup(user,fail=''){
   assert.equal(p.redirect,'error');
   seen.push(url.pathname);
   if(url.pathname===fail)return new Response('ignored',{status:503});
+  if(user==='prefs'&&['/kodi/Play/testfilm','/kodi/A'].includes(url.pathname)){
+   assert.equal(url.searchParams.get('HDR'),'2');assert.equal(url.searchParams.get('dub'),'1');assert.equal(url.searchParams.get('pro'),'kraska');
+  }
   switch(url.pathname){
+   case '/kodi/auth/token/update':assert.equal(p.method,'POST');assert.equal(url.searchParams.get('krt'),input.session_id);assert.equal(url.searchParams.get('token'),'a'.repeat(32));return Response.json({ok:true});
    case '/api/file/list':return Response.json({data:[{name:'sc.json',ident:'sample'}]});
    case '/api/file/download':return Response.json({data:{link:'https://demo.kra.sk/mock'}});
    case '/mock':return new Response('a'.repeat(32));
@@ -78,4 +82,12 @@ test('Diagnostika nezobrazuje soukromá data odpovědi',async()=>{
  const out=await catalog('news',input,'diag',async()=>Response.json({error_name:'origin_bad_gateway',detail:'private-example',retry_after:60},{status:503,headers:{'cf-ray':'internal-example'}}));
  assert.match(out.message,/JSON.*Cloudflare.*60 s/);
  assert.doesNotMatch(out.message,/example/);
+});
+
+test('Filtry a jedna aktualizace na relaci při přehrání',async()=>{
+ const {seen,go}=setup('prefs');
+ const page=await go('news',{filters:{HDR:2,dub:1,pro:'invalid'}});
+ const versions=await go('variants',{key:page.items[0].key});
+ for(let i=0;i<2;i++)assert((await go('play',{key:versions.items[0].key,updateRegistration:true})).ticket);
+ assert.equal(seen.filter(x=>x==='/kodi/auth/token/update').length,1);
 });

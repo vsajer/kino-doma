@@ -3,7 +3,8 @@ import {helperState,helperOrigin} from './helper.mjs';
 
 const sessions=new Map();
 const host='https://stream-cinema.online/kodi';
-const id=randomUUID();
+import {installationId} from './installation.mjs';
+const id=installationId();
 const feeds={latest:'Novinky',latestd:'Novinky dabované'};
 const keyOf=(user,sid)=>createHash('sha256').update(JSON.stringify([user,sid])).digest('hex');
 const isPath=p=>typeof p==='string'&&/^\/[A-Za-z0-9_/-]{1,512}$/.test(p)&&!p.includes('//');
@@ -63,10 +64,17 @@ async function json(request,url,params,label,timeout=20000){
  return value;
 }
 
-// Use the existing read-only account flow for one operation. Never keep
+function streamFilters(input){
+ const out={};
+ for(const [k,v] of Object.entries(input??{})){
+  const rule=['HDR','DV'].includes(k)?/^[012]$/:['dub','tit','ste','hevc','atmos'].includes(k)?/^[01]$/:['b','f'].includes(k)?/^[0-9]{1,14}([,-][0-9]{1,14})?$/:k==='la'?/^[a-zA-Z]{2,3}$/:k==='q'?/^[0-9]{1,4}$/:null;
+  if(rule&&['number','string'].includes(typeof v)&&rule.test(String(v)))out[k]=String(v);
+ }
+ return out;
+} // Never keep
 // credentials in movie selections or return service paths to the browser.
-async function openCatalog(sid,request){
- const headers={'User-Agent':'KinoDoma/1.7.1','X-Uuid':id,Accept:'application/json'};
+async function openCatalog(sid,request,session,update=false){
+ const headers={'User-Agent':'KinoDoma/1.7.2','X-Uuid':id,Accept:'application/json'};
  const query=new URLSearchParams({DV:0,HDR:1,lang:'en',old:1,pro:'kraska',skin:'KinoDoma',uid:id,ver:'2.0'});
 
  const files=await json(request,'https://api.kra.sk/api/file/list',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({session_id:sid,data:{parent:null,filter:'sc.json'}})},'Kontrola registrace');
@@ -87,10 +95,21 @@ async function openCatalog(sid,request){
  const token=data.toString('utf8').trim();
  data.fill(0);
  if(!/^[-_a-zA-Z0-9]{32}$/.test(token))fail('Neplatný formát zálohy. Soubor zůstal beze změny.');
- return async (path,label,params=null)=>{
+ if(update){
+  const fingerprint=createHash('sha256').update(token).digest('hex');
+  if(session.updated!==fingerprint){
+   const args=new URLSearchParams(query);
+   args.set('krt',sid);args.set('token',token);args.sort();
+   const result=await json(request,host+'/auth/token/update?'+args,{method:'POST',headers},'Aktualizace registrace');
+   if(result.success===false||result.ok===false||result.error_code>0)fail('Aktualizace registrace nebyla potvrzena.');
+   session.updated=fingerprint;
+  }
+ }
+ return async (path,label,params=null,filters={})=>{
   if(!isPath(path))fail(label+' · neplatná položka.');
   const q=new URLSearchParams(query);
   if(params)for(const [k,v] of params)if(!query.has(k))q.append(k,v);
+  for(const [k,v] of Object.entries(filters))q.set(k,v);
   q.sort();
   return json(request,host+path+'?'+q,{headers:{...headers,'X-AUTH-TOKEN':token}},label);
  };
@@ -152,7 +171,7 @@ export async function catalog(action,input,user,request=fetch){
    const next=action==='next';
    const feed=next?s.feed:input.feed;
    if(!Object.hasOwn(feeds,feed)||typeof feed!=='string'||(next&&(!s.next||s.nextKey!==input.key)))fail(expired);
-   const get=await openCatalog(sid,request);
+   const get=await openCatalog(sid,request,s);
    phase=feeds[feed];
    const data=await get('/FMovies/'+feed,phase,next?s.next:null);
    if(!Array.isArray(data.menu))fail(phase+' · chybí seznam filmů.');
@@ -161,6 +180,7 @@ export async function catalog(action,input,user,request=fetch){
    if(!items.length)fail(phase+' · žádné přehratelné filmové položky.');
    const continuation=films.size>=1000?null:nextPage(data.menu.find(x=>x?.type==='next'),feed);
    if(sessions.get(key)!==s)fail(expired);
+   if(!next)s.filters=streamFilters(input.filters);
    s.films=films;s.variants.clear();s.feed=feed;s.next=continuation;
    s.nextKey=continuation?randomUUID():null;
    s.until=Date.now()+ttl;
@@ -171,7 +191,7 @@ export async function catalog(action,input,user,request=fetch){
    if(!path)fail(expired);
    const get=await openCatalog(sid,request);
    phase='Verze filmu';
-   const movie=await get(path,phase);
+   const movie=await get(path,phase,null,s.filters);
    const variants=new Map();
    if(!Array.isArray(movie.strms))fail(phase+' · služba nevrátila seznam verzí.');
    const items=movie.strms.slice(0,150).map(row=>asStream(row,variants)).filter(Boolean);
@@ -183,9 +203,9 @@ export async function catalog(action,input,user,request=fetch){
   const path=s.variants.get(input.key);
   if(!path)fail(expired);
   if(helperState!=='ready'||!helperOrigin)fail('SC Helper není připraven. Zkontroluj jeho stav.');
-  const get=await openCatalog(sid,request);
+  const get=await openCatalog(sid,request,s,input.updateRegistration===true);
   phase='Vybraná verze';
-  const info=await get(path,phase);
+  const info=await get(path,phase,null,s.filters);
   if(sessions.get(key)!==s)fail(expired);
   phase='SC Helper';
  const version='v'+info.version,value=info[version];
