@@ -1,3 +1,7 @@
+## 1.8.1
+
+- Stažení archivu při sestavení uvádí název a verzi Kino doma.
+
 ## 1.8.0
 
 - Výpis verzí a získání streamu přes Python s ověřeným modulem sc.py a funkcí z gui/item.py. Účet a SC Helper obsluhuje Kino doma.

@@ -2,12 +2,12 @@
 import ast, hashlib, http.client, io, json, re, sys, types, zipfile
 from pathlib import Path
 from urllib.parse import urlencode
-from urllib.request import urlopen
+from urllib.request import urlopen, Request
 
 ARCHIVE = 'https://cder.sk/addons/k19/plugin.video.stream-cinema/plugin.video.stream-cinema-2.6.10.3+k19.zip'
 SHA = 'b4ecfa2d8704a55c5fe6a3bebff7c72b3880ee534ceba364693969eccaefb234'
 BASE = 'https://stream-cinema.online/kodi'
-VERSION = '1.8.0'
+VERSION = '1.8.1'
 NS = types.SimpleNamespace
 
 def verify(data):
@@ -81,7 +81,7 @@ def run(z,d):
 if __name__=='__main__':
     source=Path('/app/sc-source.zip')
     if sys.argv[1:]==['prepare']:
-        with urlopen(ARCHIVE,timeout=30) as r:
+        with urlopen(Request(ARCHIVE,headers={"User-Agent":"KinoDoma/"+VERSION}),timeout=30) as r:
             data=r.read(16777216)
         verify(data).close()
         source.write_bytes(data)
