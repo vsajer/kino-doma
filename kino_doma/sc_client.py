@@ -1,13 +1,12 @@
 """Run verified Stream Cinema catalog code without a Kodi UI."""
-import ast, hashlib, http.client, io, json, re, sys, types, zipfile
+import ast, hashlib, io, json, re, sys, types, zipfile
 from pathlib import Path
-from urllib.parse import urlencode
 from urllib.request import urlopen, Request
 
 ARCHIVE = 'https://cder.sk/addons/k19/plugin.video.stream-cinema/plugin.video.stream-cinema-2.6.10.3+k19.zip'
 SHA = 'b4ecfa2d8704a55c5fe6a3bebff7c72b3880ee534ceba364693969eccaefb234'
 BASE = 'https://stream-cinema.online/kodi'
-VERSION = '1.8.2'
+VERSION = '1.8.3'
 NS = types.SimpleNamespace
 
 def verify(data):
@@ -26,25 +25,39 @@ def noop(*args, **kw):
 class RemoteError(Exception):
     pass
 
-class Transport:
-    @staticmethod
-    def get(url, headers, params):
-        if not url.startswith(BASE+'/') or not re.fullmatch(r'/[A-Za-z0-9_/-]{1,512}',url[len(BASE):]):
-            raise ValueError()
-        conn = http.client.HTTPSConnection('stream-cinema.online',timeout=16)
-        try:
-            conn.request('GET',url[len('https://stream-cinema.online'):]+'?'+urlencode(params),headers=headers)
-            res = conn.getresponse()
-            if res.status != 200:
-                ray = res.getheader('cf-ray','')
-                raise RemoteError(res.status,ray if re.fullmatch('[a-f0-9]{16,24}-[A-Z]{3}',ray) else '',
-                                  'HTML' if 'html' in res.getheader('Content-Type','').lower() else 'other')
-            payload = json.loads(res.read(4194304))
-            if not isinstance(payload,dict) or payload.get('error') or (payload.get('system') or {}).get('msgERROR'):
+def install_system(z,prefix):
+    addon=NS(getAddonInfo=lambda key:VERSION)
+    bind('xbmc',getInfoLabel=lambda key:VERSION,getUserAgent=lambda:'KinoDoma/'+VERSION)
+    bind('resources.lib.language',get_language_code=lambda:'en')
+    utils=sys.modules['resources.lib.kodiutils']
+    utils.get_system_platform=lambda:'linux'
+    utils.get_app_name=lambda:'KinoDoma'
+    utils.addon=addon
+    sys.modules['resources.lib.constants'].HTTP=NS(TIMEOUT=10,GET='get')
+    bind('resources.lib.system')
+    system=sys.modules['resources.lib.system']
+    exec(compile(z.read(prefix+'system.py'),'system.py','exec'),vars(system))
+    original=system.Http
+    class RestrictedHttp(original):
+        @staticmethod
+        def get(url,headers,params):
+            if not url.startswith(BASE+'/') or not re.fullmatch(r'/[A-Za-z0-9_/-]{1,512}',url[len(BASE):]):
                 raise ValueError()
-            return NS(raise_for_status=noop,json=lambda:payload)
-        finally:
-            conn.close()
+            with original.get(url,headers=headers,params=params,allow_redirects=False,stream=True) as response:
+                if response.status_code!=200:
+                    ray=response.headers.get('cf-ray','')
+                    raise RemoteError(response.status_code,ray if re.fullmatch('[a-f0-9]{16,24}-[A-Z]{3}',ray) else '',
+                                      'HTML' if 'html' in response.headers.get('Content-Type','').lower() else 'other')
+                body=bytearray()
+                for chunk in response.iter_content(65536):
+                    body.extend(chunk)
+                    if len(body)>4194304:
+                        raise ValueError()
+                payload=json.loads(body)
+                if not isinstance(payload,dict) or payload.get('error') or (payload.get('system') or {}).get('msgERROR'):
+                    raise ValueError()
+                return NS(raise_for_status=noop,json=lambda:payload)
+    return RestrictedHttp
 
 def run(z,d):
     uid,token,path,filters = (d[k] for k in ('uid','token','path','filters'))
@@ -60,10 +73,11 @@ def run(z,d):
     bind('resources.lib.gui_cache',get_language_code=lambda:'en',get_skin_name=lambda:'KinoDoma')
     # The parent has verified the KRA session and completed registration. Never pass the KRA session to Python.
     bind('resources.lib.api.kraska',getKraInstance=lambda:NS(get_token=lambda:bool(token)))
-    bind('resources.lib.system',user_agent=lambda:'KinoDoma/'+VERSION,Http=Transport)
     prefix='plugin.video.stream-cinema/resources/lib/'
+    guard=install_system(z,prefix)
     env={'__name__':'resources.lib.api.sc'}
     exec(compile(z.read(prefix+'api/sc.py'),'sc.py','exec'),env)
+    env['Http']=guard
     sc=env['Sc']
     if not d['play']:
         return sc.get(path,params=filters)

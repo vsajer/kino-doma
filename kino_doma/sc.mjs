@@ -13,13 +13,13 @@ async function pythonCatalog(path,filters,token,play,label){
   child.stdin.on('error',()=>{});
   child.stdin.end(JSON.stringify({uid:id,path,filters,token,play}));
  });
- const prefix=label+' · Python SC 2.6.10.3 · ';
+ const prefix=label+' · SC system.py + requests · ';
  if(result.http){
   const [status,ray,kind]=result.http;
   fail(prefix+'HTTP '+status+' · '+kind+(ray?' · Ray '+ray:''));
  }
  if(!result.data){
-  const errors={PermissionError:'oprávnění procesu',TimeoutError:'časový limit',SSLCertVerificationError:'ověření certifikátu',JSONDecodeError:'neplatný JSON',ValueError:'neplatná odpověď',gaierror:'DNS',FileNotFoundError:'chybí archiv'};
+  const errors={SSLError:'TLS',ConnectTimeout:'čas spojení',ReadTimeout:'čas odpovědi',ConnectionError:'spojení selhalo',PermissionError:'oprávnění procesu',TimeoutError:'časový limit',SSLCertVerificationError:'ověření certifikátu',JSONDecodeError:'neplatný JSON',ValueError:'neplatná odpověď',gaierror:'DNS',FileNotFoundError:'chybí archiv'};
   fail(prefix+(errors[result.failed]||'modul nedokončil požadavek'));
  }
  return result.data;
@@ -122,7 +122,7 @@ function streamFilters(input){
 } // Never keep
 // credentials in movie selections or return service paths to the browser.
 async function openCatalog(sid,request,session,update=false){
- const headers={'User-Agent':'KinoDoma/1.8.2','X-Uuid':id,Accept:'application/json'};
+ const headers={'User-Agent':'KinoDoma/1.8.3','X-Uuid':id,Accept:'application/json'};
  const query=new URLSearchParams({DV:0,HDR:1,lang:'en',old:1,pro:'kraska',skin:'KinoDoma',uid:id,ver:'2.0'});
 
  const files=await json(request,'https://api.kra.sk/api/file/list',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({session_id:sid,data:{parent:null,filter:'sc.json'}})},'Kontrola registrace');

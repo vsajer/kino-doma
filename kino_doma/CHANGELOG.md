@@ -1,3 +1,7 @@
+## 1.8.3
+
+- Výběr verze a získání streamu přes původní system.py a requests. Přesměrování jsou vypnutá.
+
 ## 1.8.2
 
 - Python dědí omezená oprávnění aplikace.
