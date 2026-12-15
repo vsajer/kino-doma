@@ -98,3 +98,17 @@ test('Export pro Kodi obsahuje jen katalogovou cestu filmu',async()=>{
  const result=await go('variants',{key:page.items[0].key});
  assert.equal(result.kodi,'plugin://plugin.video.stream-cinema/?url='+Buffer.from('/Play/testfilm').toString('hex'));
 });
+
+test('HTML 503 poskytne jen bezpečnou kategorii a referenci',async()=>{
+ const out=await catalog('news',input,'html',async()=>new Response('<h1>Service Unavailable</h1> private-example',{status:503,headers:{'content-type':'text/html','cf-ray':'1234567890abcdef-PRG'}}))
+ assert.match(out.message,/služba nedostupná.*PRG/)
+ assert.doesNotMatch(out.message,/private-example/)
+})
+test('Registrace před verzemi, po výběru už bez změny',async()=>{
+ const {seen,go}=setup('order')
+ const page=await go('news')
+ const v=await go('variants',{key:page.items[0].key,updateRegistration:true})
+ assert.deepEqual(seen.slice(-2),['/kodi/auth/token/update','/kodi/Play/testfilm'])
+ await go('play',{key:v.items[0].key,updateRegistration:true})
+ assert.equal(seen.filter(x=>x.endsWith('/update')).length,1)
+})

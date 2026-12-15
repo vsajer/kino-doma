@@ -46,6 +46,27 @@ async function describeFailure(response){
  else if(obj?.system?.msgERROR||obj?.error)hints.push('chyba služby');
  else if(response.headers.get('cf-mitigated')==='challenge')hints.push('vyžadováno ověření klienta');
  else if(/cloudflare-nginx|cloudflare ray id/i.test(raw))hints.push('chybová stránka Cloudflare');
+ else if(kind==='HTML'){
+  const plain=raw.replace(/<[^>]*>/g,' ').replace(/\s+/g,' ');
+  const known=[
+   [/too many requests|rate limit/i,'limit požadavků'],
+   [/maintenance|údržb/i,'údržba'],
+   [/invalid token|expired token|token expired|unauthorized/i,'chyba autorizace'],
+   [/access denied|forbidden/i,'odepřený přístup'],
+   [/gateway timeout|upstream timed out/i,'časový limit serveru'],
+   [/no server is available|no healthy upstream/i,'nedostupný server v pozadí'],
+   [/service (temporarily )?unavailable/i,'služba nedostupná']
+  ];
+  hints.push(known.find(([re])=>re.test(plain))?.[1]||'bez rozpoznané příčiny');
+  if(/nginx/i.test(plain))hints.push('nginx');
+  if(/apache\//i.test(plain))hints.push('Apache');
+ }
+ if(kind==='HTML'){
+  const date=Date.parse(response.headers.get('date'));
+  if(Number.isFinite(date))hints.push(new Date(date).toISOString().slice(0,19)+' UTC');
+  const ray=response.headers.get('cf-ray');
+  if(/^[a-f0-9]{16,24}-[A-Z]{3}$/.test(ray||''))hints.push('Ray '+ray);
+ }
  const retry=response.headers.get('retry-after')??obj?.retry_after;
  const later=/^[0-9]{1,5}$/.test(String(retry))?' Zkus znovu za '+Number(retry)+' s.':'';
  return ' '+[kind,...hints].join(' · ')+'.'+later;
@@ -74,7 +95,7 @@ function streamFilters(input){
 } // Never keep
 // credentials in movie selections or return service paths to the browser.
 async function openCatalog(sid,request,session,update=false){
- const headers={'User-Agent':'KinoDoma/1.7.3','X-Uuid':id,Accept:'application/json'};
+ const headers={'User-Agent':'KinoDoma/1.7.4','X-Uuid':id,Accept:'application/json'};
  const query=new URLSearchParams({DV:0,HDR:1,lang:'en',old:1,pro:'kraska',skin:'KinoDoma',uid:id,ver:'2.0'});
 
  const files=await json(request,'https://api.kra.sk/api/file/list',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({session_id:sid,data:{parent:null,filter:'sc.json'}})},'Kontrola registrace');
@@ -189,7 +210,7 @@ export async function catalog(action,input,user,request=fetch){
   if(action==='variants'){
    const {path,id:movieId}=s.films.get(input.key)??{};
    if(!path)fail(expired);
-   const get=await openCatalog(sid,request);
+   const get=await openCatalog(sid,request,s,input.updateRegistration===true);
    phase='Verze filmu';
    const movie=await get(path,phase,null,s.filters);
    const variants=new Map();
