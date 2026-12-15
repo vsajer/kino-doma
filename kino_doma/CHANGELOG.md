@@ -1,3 +1,7 @@
+## 1.8.0
+
+- Výpis verzí a získání streamu přes Python s ověřeným modulem sc.py a funkcí z gui/item.py. Účet a SC Helper obsluhuje Kino doma.
+
 ## 1.7.4
 
 - Aktualizace registrace před načtením verzí filmu. Rozlišení chyb služby a čas odpovědi pro podporu.

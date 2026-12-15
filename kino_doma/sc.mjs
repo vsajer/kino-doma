@@ -1,3 +1,28 @@
+import {execFile} from 'node:child_process';
+async function pythonCatalog(path,filters,token,play,label){
+ const result=await new Promise(resolve=>{
+  const child=execFile('python3',['-I','-B','/app/sc_client.py'],{
+   uid:1002,gid:1002,timeout:24000,maxBuffer:6000000,killSignal:'SIGKILL',
+   env:{PATH:'/usr/local/bin:/usr/bin:/bin',HOME:'/tmp'}
+  },(err,out)=>{
+   if(err)return resolve({});
+   try{resolve(JSON.parse(out))}catch{resolve({})}
+  });
+  child.stdin.on('error',()=>{});
+  child.stdin.end(JSON.stringify({uid:id,path,filters,token,play}));
+ });
+ const prefix=label+' · Python SC 2.6.10.3 · ';
+ if(result.http){
+  const [status,ray,kind]=result.http;
+  fail(prefix+'HTTP '+status+' · '+kind+(ray?' · Ray '+ray:''));
+ }
+ if(!result.data){
+  const errors={TimeoutError:'časový limit',SSLCertVerificationError:'ověření certifikátu',JSONDecodeError:'neplatný JSON',ValueError:'neplatná odpověď',gaierror:'DNS',FileNotFoundError:'chybí archiv'};
+  fail(prefix+(errors[result.failed]||'modul nedokončil požadavek'));
+ }
+ return result.data;
+}
+
 import {createHash,randomUUID} from 'node:crypto';
 import {helperState,helperOrigin} from './helper.mjs';
 
@@ -95,7 +120,7 @@ function streamFilters(input){
 } // Never keep
 // credentials in movie selections or return service paths to the browser.
 async function openCatalog(sid,request,session,update=false){
- const headers={'User-Agent':'KinoDoma/1.7.4','X-Uuid':id,Accept:'application/json'};
+ const headers={'User-Agent':'KinoDoma/1.8.0','X-Uuid':id,Accept:'application/json'};
  const query=new URLSearchParams({DV:0,HDR:1,lang:'en',old:1,pro:'kraska',skin:'KinoDoma',uid:id,ver:'2.0'});
 
  const files=await json(request,'https://api.kra.sk/api/file/list',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({session_id:sid,data:{parent:null,filter:'sc.json'}})},'Kontrola registrace');
@@ -126,8 +151,9 @@ async function openCatalog(sid,request,session,update=false){
    session.updated=fingerprint;
   }
  }
- return async (path,label,params=null,filters={})=>{
+ return async (path,label,params=null,filters={},operation=null)=>{
   if(!isPath(path))fail(label+' · neplatná položka.');
+  if(operation && request===fetch)return pythonCatalog(path,filters,token,operation==='play',label);
   const q=new URLSearchParams(query);
   if(params)for(const [k,v] of params)if(!query.has(k))q.append(k,v);
   for(const [k,v] of Object.entries(filters))q.set(k,v);
@@ -212,7 +238,7 @@ export async function catalog(action,input,user,request=fetch){
    if(!path)fail(expired);
    const get=await openCatalog(sid,request,s,input.updateRegistration===true);
    phase='Verze filmu';
-   const movie=await get(path,phase,null,s.filters);
+   const movie=await get(path,phase,null,s.filters,"variants");
    const variants=new Map();
    if(!Array.isArray(movie.strms))fail(phase+' · služba nevrátila seznam verzí.');
    const items=movie.strms.slice(0,150).map(row=>asStream(row,variants)).filter(Boolean);
@@ -227,7 +253,7 @@ export async function catalog(action,input,user,request=fetch){
   if(helperState!=='ready'||!helperOrigin)fail('SC Helper není připraven. Zkontroluj jeho stav.');
   const get=await openCatalog(sid,request,s,input.updateRegistration===true);
   phase='Vybraná verze';
-  const info=await get(path,phase,null,s.filters);
+  const info=await get(path,phase,null,s.filters,"play");
   if(sessions.get(key)!==s)fail(expired);
   phase='SC Helper';
  const version='v'+info.version,value=info[version];
