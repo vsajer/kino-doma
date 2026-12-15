@@ -1,13 +1,15 @@
 import {execFile} from 'node:child_process';
 async function pythonCatalog(path,filters,token,play,label){
  const result=await new Promise(resolve=>{
+  if(process.getuid?.()!==1000)return resolve({failed:"PermissionError"});
   const child=execFile('python3',['-I','-B','/app/sc_client.py'],{
-   uid:1002,gid:1002,timeout:24000,maxBuffer:6000000,killSignal:'SIGKILL',
+   timeout:24000,maxBuffer:6000000,killSignal:'SIGKILL',
    env:{PATH:'/usr/local/bin:/usr/bin:/bin',HOME:'/tmp'}
   },(err,out)=>{
    if(err)return resolve({});
    try{resolve(JSON.parse(out))}catch{resolve({})}
   });
+  if(!child.stdin)return resolve({failed:'PermissionError'});
   child.stdin.on('error',()=>{});
   child.stdin.end(JSON.stringify({uid:id,path,filters,token,play}));
  });
@@ -17,7 +19,7 @@ async function pythonCatalog(path,filters,token,play,label){
   fail(prefix+'HTTP '+status+' · '+kind+(ray?' · Ray '+ray:''));
  }
  if(!result.data){
-  const errors={TimeoutError:'časový limit',SSLCertVerificationError:'ověření certifikátu',JSONDecodeError:'neplatný JSON',ValueError:'neplatná odpověď',gaierror:'DNS',FileNotFoundError:'chybí archiv'};
+  const errors={PermissionError:'oprávnění procesu',TimeoutError:'časový limit',SSLCertVerificationError:'ověření certifikátu',JSONDecodeError:'neplatný JSON',ValueError:'neplatná odpověď',gaierror:'DNS',FileNotFoundError:'chybí archiv'};
   fail(prefix+(errors[result.failed]||'modul nedokončil požadavek'));
  }
  return result.data;
@@ -120,7 +122,7 @@ function streamFilters(input){
 } // Never keep
 // credentials in movie selections or return service paths to the browser.
 async function openCatalog(sid,request,session,update=false){
- const headers={'User-Agent':'KinoDoma/1.8.1','X-Uuid':id,Accept:'application/json'};
+ const headers={'User-Agent':'KinoDoma/1.8.2','X-Uuid':id,Accept:'application/json'};
  const query=new URLSearchParams({DV:0,HDR:1,lang:'en',old:1,pro:'kraska',skin:'KinoDoma',uid:id,ver:'2.0'});
 
  const files=await json(request,'https://api.kra.sk/api/file/list',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({session_id:sid,data:{parent:null,filter:'sc.json'}})},'Kontrola registrace');

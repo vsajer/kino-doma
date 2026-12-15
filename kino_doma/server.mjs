@@ -4,7 +4,7 @@ import http from 'node:http';
 import fs from 'node:fs';
 const clip=Buffer.from(fs.readFileSync('test.b64','ascii'),'base64'),data=JSON.parse(fs.readFileSync('catalog.json','utf8').trim());
 const page=fs.readFileSync('index.html');
-const version='1.8.1';
+const version='1.8.2';
 const playlist=fs.readFileSync('test.m3u8');
 const segments=JSON.parse(fs.readFileSync('hls.json','utf8'));
 const configPath=process.env.OPTIONS_PATH||'/data/options.json';

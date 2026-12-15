@@ -7,7 +7,7 @@ from urllib.request import urlopen, Request
 ARCHIVE = 'https://cder.sk/addons/k19/plugin.video.stream-cinema/plugin.video.stream-cinema-2.6.10.3+k19.zip'
 SHA = 'b4ecfa2d8704a55c5fe6a3bebff7c72b3880ee534ceba364693969eccaefb234'
 BASE = 'https://stream-cinema.online/kodi'
-VERSION = '1.8.1'
+VERSION = '1.8.2'
 NS = types.SimpleNamespace
 
 def verify(data):

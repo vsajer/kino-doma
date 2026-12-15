@@ -1,3 +1,7 @@
+## 1.8.2
+
+- Python dědí omezená oprávnění aplikace.
+
 ## 1.8.1
 
 - Stažení archivu při sestavení uvádí název a verzi Kino doma.
