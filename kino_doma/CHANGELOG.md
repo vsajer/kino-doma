@@ -1,3 +1,7 @@
+## 1.8.4
+
+- Původní kodiutils.py načítá nastavení z paměti a identifikátor instalace Kino doma.
+
 ## 1.8.3
 
 - Výběr verze a získání streamu přes původní system.py a requests. Přesměrování jsou vypnutá.

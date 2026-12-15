@@ -6,7 +6,7 @@ from urllib.request import urlopen, Request
 ARCHIVE = 'https://cder.sk/addons/k19/plugin.video.stream-cinema/plugin.video.stream-cinema-2.6.10.3+k19.zip'
 SHA = 'b4ecfa2d8704a55c5fe6a3bebff7c72b3880ee534ceba364693969eccaefb234'
 BASE = 'https://stream-cinema.online/kodi'
-VERSION = '1.8.3'
+VERSION = '1.8.4'
 NS = types.SimpleNamespace
 
 def verify(data):
@@ -26,13 +26,7 @@ class RemoteError(Exception):
     pass
 
 def install_system(z,prefix):
-    addon=NS(getAddonInfo=lambda key:VERSION)
-    bind('xbmc',getInfoLabel=lambda key:VERSION,getUserAgent=lambda:'KinoDoma/'+VERSION)
     bind('resources.lib.language',get_language_code=lambda:'en')
-    utils=sys.modules['resources.lib.kodiutils']
-    utils.get_system_platform=lambda:'linux'
-    utils.get_app_name=lambda:'KinoDoma'
-    utils.addon=addon
     sys.modules['resources.lib.constants'].HTTP=NS(TIMEOUT=10,GET='get')
     bind('resources.lib.system')
     system=sys.modules['resources.lib.system']
@@ -63,17 +57,30 @@ def run(z,d):
     uid,token,path,filters = (d[k] for k in ('uid','token','path','filters'))
     if not re.fullmatch(r'[a-zA-Z0-9_-]{32}',token) or not re.fullmatch(r'/[a-zA-Z0-9_/-]{1,512}',path) or '//' in path:
         raise ValueError()
-    settings={'system.auth_token':token,'system.auth_token_updated':VERSION}
+    settings={'system.auth_token':token,'system.auth_token_updated':VERSION,'system.uuid':uid,
+              'stream.exclude.dolbyvision':'true','plugin.show.old.menu':'true'}
+    addon=NS(getAddonInfo=lambda k:{'id':'kino_doma','version':VERSION,'name':'KinoDoma'}.get(k,''),
+             getSetting=lambda k:settings.get(k,''),
+             getSettingBool=lambda k:settings.get(k)=='true',
+             getSettingInt=lambda k:int(settings.get(k,'0')),
+             setSetting=lambda k,v:settings.__setitem__(k,v))
+    bind('xbmcaddon',Addon=lambda id:addon)
+    bind('xbmcvfs')
+    bind('xbmc',getInfoLabel=lambda key:VERSION,getUserAgent=lambda:'KinoDoma/'+VERSION)
     bind('resources.lib.common.cache',SimpleCache=dict,use_cache=noop)
     bind('resources.lib.common.logger',debug=noop,info=noop)
-    bind('resources.lib.constants',BASE_URL=BASE,API_VERSION='2.0',SC=None,ADDON=NS(getAddonInfo=lambda k:VERSION),
+    bind('resources.lib.constants',BASE_URL=BASE,API_VERSION='2.0',SC=None,ADDON=addon,ADDON_ID='kino_doma',PY2=False,
          CACHE_ENABLED=False,CACHE_API_ENABLED=False,CACHE_STATIC_MENU_ENABLED=False)
-    bind('resources.lib.kodiutils',get_uuid=lambda:uid,get_setting_as_bool=lambda k:k in ['stream.exclude.dolbyvision','plugin.show.old.menu'],
-         get_setting_as_int=lambda k:0,get_setting=settings.get,file_put_contents=noop,translate_path=noop,file_exists=noop,file_get_contents=noop,set_setting=noop)
+    bind('resources.lib.kodiutils')
+    utils=sys.modules['resources.lib.kodiutils']
+    prefix='plugin.video.stream-cinema/resources/lib/'
+    exec(compile(z.read(prefix+'kodiutils.py'),'kodiutils.py','exec'),vars(utils))
+    utils.refresh_addon()
+    if utils.get_uuid()!=uid or utils.get_setting('system.auth_token')!=token:
+        raise ValueError()
     bind('resources.lib.gui_cache',get_language_code=lambda:'en',get_skin_name=lambda:'KinoDoma')
     # The parent has verified the KRA session and completed registration. Never pass the KRA session to Python.
     bind('resources.lib.api.kraska',getKraInstance=lambda:NS(get_token=lambda:bool(token)))
-    prefix='plugin.video.stream-cinema/resources/lib/'
     guard=install_system(z,prefix)
     env={'__name__':'resources.lib.api.sc'}
     exec(compile(z.read(prefix+'api/sc.py'),'sc.py','exec'),env)
