@@ -74,7 +74,7 @@ function streamFilters(input){
 } // Never keep
 // credentials in movie selections or return service paths to the browser.
 async function openCatalog(sid,request,session,update=false){
- const headers={'User-Agent':'KinoDoma/1.7.2','X-Uuid':id,Accept:'application/json'};
+ const headers={'User-Agent':'KinoDoma/1.7.3','X-Uuid':id,Accept:'application/json'};
  const query=new URLSearchParams({DV:0,HDR:1,lang:'en',old:1,pro:'kraska',skin:'KinoDoma',uid:id,ver:'2.0'});
 
  const files=await json(request,'https://api.kra.sk/api/file/list',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({session_id:sid,data:{parent:null,filter:'sc.json'}})},'Kontrola registrace');
@@ -139,7 +139,7 @@ function asFilm(row,films){
  const original=clean(loc.en?.otitle)||clean(loc.en?.title?.split?.(' - [B]')[0]);
  const year=/^\d{4}$/.test(row.info?.year)?String(row.info.year):'';
  const key=randomUUID();
- films.set(key,row.url);
+ films.set(key,{path:row.url,id:/^[0-9]{1,20}$/.test(String(row.id))?String(row.id):''});
  return {key,title,aliases,original:original!==title?original:'',year};
 }
 function asStream(s,variants){
@@ -187,7 +187,7 @@ export async function catalog(action,input,user,request=fetch){
    return {items,next:s.nextKey};
   }
   if(action==='variants'){
-   const path=s.films.get(input.key);
+   const {path,id:movieId}=s.films.get(input.key)??{};
    if(!path)fail(expired);
    const get=await openCatalog(sid,request);
    phase='Verze filmu';
@@ -197,7 +197,8 @@ export async function catalog(action,input,user,request=fetch){
    const items=movie.strms.slice(0,150).map(row=>asStream(row,variants)).filter(Boolean);
    if(sessions.get(key)!==s)fail(expired);
    s.variants=variants;s.until=Date.now()+ttl;
-   return {items,message:items.length?'':'Film nemá dostupnou verzi na KRA.sk.'};
+   const kodi='plugin://plugin.video.stream-cinema/?'+(movieId?'id='+Buffer.from(movieId).toString('hex')+'&':'')+'url='+Buffer.from(path).toString('hex');
+   return {items,kodi,message:items.length?'':'Film nemá dostupnou verzi na KRA.sk.'};
   }
   if(action!=='play')fail('Neznámá volba.');
   const path=s.variants.get(input.key);

@@ -31,7 +31,7 @@ video{width:100%;display:block;max-height:68vh;border-radius:10px;background:#05
 [hidden]{display:none!important}
 @media(max-width:540px){body{font-size:16px;padding-top:14px}.row>select{min-width:100%}.row>button{width:100%}#cards{max-height:55vh}}
 </style>
-<header><h1>Kino doma</h1><b>1.7.2</b></header>
+<header><h1>Kino doma</h1><b>1.7.3</b></header>
 <section id="auth">
 <span class="mark">KRA.sk</span>
 <h2>Přihlášení k účtu</h2>
@@ -61,7 +61,8 @@ video{width:100%;display:block;max-height:68vh;border-radius:10px;background:#05
 </div>
 <div id="versions" hidden>
 <button id="back" class="light">← Zpět na novinky</button>
-<h2 id="title"></h2><p class="minor">Vyber verzi, kterou chceš přehrát.</p>
+<h2 id="title"></h2>
+<div id="kodiExport" hidden><button id="saveKodi">Stáhnout pro Kodi (.strm)</button><p class="minor">Otevři v Kodi s doplňkem Stream Cinema. Kvalitu vybereš tam. Soubor neobsahuje heslo ani relaci.</p></div><p class="minor">Vyber verzi, kterou chceš přehrát.</p>
 <div id="choices"></div>
 </div>
 <output id="scmsg" role="status"></output>
@@ -247,11 +248,21 @@ el('feed').onchange=()=>{
 el('find').oninput=showMovies;
 el('next').onclick=()=>loadNews(true);
 function chooseMovie(movie,button){
+ el('kodiExport').hidden=true;el('saveKodi').onclick=null;
  selected=button;el('news').hidden=true;el('versions').hidden=false;
  el('title').textContent=join([movie.title,movie.year]);
  el('choices').replaceChildren();
  el('browse').scrollIntoView({block:'start'});
  run('variants',{key:movie.key},'Zjišťuji dostupné verze…',out=>{
+  if(out.kodi?.startsWith('plugin://plugin.video.stream-cinema/?')){
+   el('kodiExport').hidden=false;
+   el('saveKodi').onclick=()=>{
+    const a=document.createElement('a');
+    a.href=URL.createObjectURL(new Blob([out.kodi],{type:'application/octet-stream'}));
+    a.download=movie.title.replace(/[^\p{L}\p{N} _-]/gu,' ').trim().slice(0,100)+'.strm';
+    document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),30000);
+   };
+  }
   for(const s of out.items){
    const variant=join([s.quality,s.lang]);
    const b=card(variant,[join([s.video,s.size,s.rate]),s.audio],'▶',()=>{

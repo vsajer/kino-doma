@@ -91,3 +91,10 @@ test('Filtry a jedna aktualizace na relaci při přehrání',async()=>{
  for(let i=0;i<2;i++)assert((await go('play',{key:versions.items[0].key,updateRegistration:true})).ticket);
  assert.equal(seen.filter(x=>x==='/kodi/auth/token/update').length,1);
 });
+
+test('Export pro Kodi obsahuje jen katalogovou cestu filmu',async()=>{
+ const {go}=setup('export');
+ const page=await go('news');
+ const result=await go('variants',{key:page.items[0].key});
+ assert.equal(result.kodi,'plugin://plugin.video.stream-cinema/?url='+Buffer.from('/Play/testfilm').toString('hex'));
+});

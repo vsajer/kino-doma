@@ -1,3 +1,11 @@
+## 1.7.3
+
+- U filmu v Novinkách lze stáhnout soubor STRM pro Kodi se Stream Cinema. Kvalitu vybereš v Kodi. Přímé přehrávání na N100 může stále vrátit 503.
+
+## 1.7.2
+
+- Trvalé ID instalace, aktualizace registrace a filtry streamu.
+
 ## 1.7.1
 
 - Upřesněná diagnostika nedostupnosti služby bez předání chybového obsahu prohlížeči.
