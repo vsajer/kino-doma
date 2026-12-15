@@ -1,0 +1,22 @@
+<!doctype html><html lang="cs"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Kino doma · Kodi</title>
+<style>body{background:#0d1726;color:white;font:16px system-ui;max-width:980px;margin:auto;padding:16px}button,input{font:inherit;border:1px solid #41627a;border-radius:9px;padding:10px;background:#19344c;color:white;margin:4px}button{cursor:pointer}#start{background:#73e0d1;color:#102332;font-weight:bold}img{width:100%;border-radius:8px}p,output{color:#a7dce3}output{display:block;margin:10px}</style>
+<h2>Kino doma · Kodi na N100</h2>
+<p>V Kino doma stáhni u filmu soubor .strm. Vyber ho zde a přihlas se ke KRA.sk. Bez souboru se otevře nabídka Kodi. Přihlašovací údaje dostane místní Kodi v dočasném profilu v paměti.</p>
+<input type=file accept=".strm" id=file aria-label="Film z Kino doma"><br><input id=user placeholder="Jméno KRA.sk" autocomplete=off><input id=pwd type=password autocomplete=off placeholder="Heslo KRA.sk"><button id=start>Spustit Kodi</button>
+<output id=status></output><img id=frame alt="Náhled obrazovky Kodi"><div id=keys></div>
+<p>Náhled se obnovuje po dvou sekundách bez zvuku. Informace o dekodéru ukazují rozlišení zdroje.</p>
+<script>
+const el=id=>document.getElementById(id);
+let active=false,busy=false;
+async function call(op,data={}){
+ const r=await fetch('./control',{method:'POST',headers:{'X-Player':'1','Content-Type':'application/json'},body:JSON.stringify({op,...data})});
+ if(!r.ok){el('status').textContent='Požadavek selhal '+r.status;return}
+ if(op==='frame'){const old=el('frame').src;el('frame').src=URL.createObjectURL(await r.blob());if(old)URL.revokeObjectURL(old);return}
+ const s=await r.json();active=s.running;
+ el('status').textContent=(active?'Kodi běží':'Kodi zastaveno '+(s.code??''))+(active?' · Helper '+(s.helper?'běží':'čeká')+' · SC '+(s.sc?'otevřeno':'čeká')+' · '+(s.hevc?'HEVC':s.player?'přehrávač':'nabídka'):'')+' '+s.errors.join(', ');
+ if(op==='end')el('frame').removeAttribute('src')
+}
+el('start').onclick=async()=>{const file=el('file').files[0];const data={film:file?await file.text():'',login:el('user').value,pwd:el('pwd').value};el('pwd').value='';el('user').value='';await call('start',data)};
+for(const [op,label] of Object.entries({Left:'←',Up:'↑',Down:'↓',Right:'→',Return:'OK',BackSpace:'Zpět',Escape:'Zavřít dialog',space:'Pauza',o:'Dekodér',x:'Stop',end:'Ukončit a smazat relaci'})){let b=document.createElement('button');b.textContent=label;b.onclick=()=>call(op);el('keys').append(b)}
+async function poll(){if(busy)return;busy=true;try{await call('status');if(active)await call('frame')}finally{busy=false}}poll();setInterval(poll,2000)
+</script></html>

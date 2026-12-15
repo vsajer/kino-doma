@@ -1,0 +1,12 @@
+name: Kino doma – Kodi
+version: "0.1.0"
+slug: kino_player
+description: Soukromá obrazovka Kodi pro filmy z Kino doma. Testovací přehrávač bez veřejného portu.
+arch: [amd64]
+startup: application
+boot: manual
+init: true
+ingress: true
+ingress_port: 8099
+options: {}
+schema: {}
